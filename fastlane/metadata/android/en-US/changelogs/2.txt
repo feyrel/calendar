@@ -1,0 +1,5 @@
+- Export individual calendars to .ics in Settings -> Data & Privacy (empty calendars disabled)
+- Quick Add now supports date ranges with recurrence or times (e.g. Work 09:00-17:00 21.12-24.12)
+- Quick Add supports natural date ranges (from 21.12 to 24.12, Mon-Fri), multi-day timed spans, and multi-date lists with batch undo
+- Renamed default calendar from Personal to General
+- Shortened status snackbar durations

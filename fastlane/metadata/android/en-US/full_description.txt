@@ -1,0 +1,28 @@
+Feyrel Calendar is a fast, lightweight, offline-first calendar for Android, built for productivity and privacy.
+
+KEY FEATURES
+
+Natural-language Quick Add (English & Russian)
+Create events in a single line and see a live preview as you type. Quick Add recognizes dates, times, durations, date ranges, multiple dates, recurring events, locations (@), calendars (#), multiple reminders (!), and notes (//).
+
+Example: Gym every mon, wed, fri at 18 for 2h @Club #Fitness !1d // leg days
+
+Bottom-first design
+Switch between Day, Week (3 or 7 days), Month, and Year views, add events, and access tools from the bottom of the screen, within easy reach of your thumb. Tap any free time slot in Day or Week view to schedule an event directly.
+
+Private & offline by default
+Your events stay on your device unless you choose to sync or export them. No account required. No ads, telemetry, analytics, or tracking.
+
+End-to-end encrypted sync (optional)
+Sync across devices using Dropbox, Nextcloud, or any WebDAV server over HTTPS. Your data is encrypted on your device before it leaves your phone (Argon2id + AES-256-GCM).
+
+Backups & portability
+Create password-protected, encrypted backups (.fcb) or import and export standard iCalendar files (.ics) for all calendars at once or one at a time.
+
+Make it yours
+Choose between light, dark, and system themes. Customize accent and background colors, adjust the interface scale, and choose your preferred app icon.
+
+Completely free & open source
+All features, including end-to-end encrypted sync, are available for free. No subscriptions or hidden paywalls.
+
+Licensed under GPL-3.0-or-later.

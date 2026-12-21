@@ -1,0 +1,6 @@
+First public release of Feyrel Calendar for Android 8.0+:
+- Natural-language Quick Add in English and Russian with live preview
+- Bottom-first Day, Week, Month, and Year views with one-tap gap scheduling
+- Customizable themes, color palettes, UI scaling, and launcher icons
+- Offline-first local storage with optional E2EE sync (Dropbox, Nextcloud, WebDAV)
+- Encrypted .fcb backups and .ics import/export
