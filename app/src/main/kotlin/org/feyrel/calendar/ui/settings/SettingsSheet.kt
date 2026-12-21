@@ -166,9 +166,11 @@ fun SettingsSheet(
     onSetHideLockScreen: (Boolean) -> Unit,
     onExportEncryptedBackup: (String) -> Unit,
     onExportIcsConfirmed: () -> Unit,
+    onExportCalendarIcsConfirmed: (CalendarAccount) -> Unit = {},
     onImportIcs: () -> Unit,
     onRestoreBackup: () -> Unit,
     calendars: List<CalendarAccount> = emptyList(),
+    calendarEventCounts: Map<String, Int> = emptyMap(),
     onUpdateCalendar: (CalendarAccount) -> Unit = {},
     onSetLanguage: (AppLanguage) -> Unit = {},
     syncOnly: Boolean = false,
@@ -262,8 +264,11 @@ fun SettingsSheet(
                                 )
                                 SettingsPage.SYNC -> syncContent()
                                 SettingsPage.DATA_PRIVACY -> DataPrivacySettings(
+                                    calendars = calendars,
+                                    calendarEventCounts = calendarEventCounts,
                                     onExportEncryptedBackup = onExportEncryptedBackup,
                                     onExportIcsConfirmed = onExportIcsConfirmed,
+                                    onExportCalendarIcsConfirmed = onExportCalendarIcsConfirmed,
                                     onImportIcs = onImportIcs,
                                     onRestoreBackup = onRestoreBackup,
                                 )
@@ -1277,13 +1282,15 @@ private fun DeliveryStatusRow(
 
 @Composable
 private fun DataPrivacySettings(
+    calendars: List<CalendarAccount>,
+    calendarEventCounts: Map<String, Int>,
     onExportEncryptedBackup: (String) -> Unit,
     onExportIcsConfirmed: () -> Unit,
+    onExportCalendarIcsConfirmed: (CalendarAccount) -> Unit,
     onImportIcs: () -> Unit,
     onRestoreBackup: () -> Unit,
 ) {
     val context = LocalContext.current
-    var showPlaintextIcsDialog by remember { mutableStateOf(false) }
     var showEncryptedBackupDialog by remember { mutableStateOf(false) }
     var backupPassphrase by remember { mutableStateOf("") }
     var backupPassConfirm by remember { mutableStateOf("") }
@@ -1354,30 +1361,6 @@ private fun DataPrivacySettings(
         )
     }
 
-    if (showPlaintextIcsDialog) {
-        val formatLabel = stringResource(R.string.settings_plaintext_format_ics)
-        AppAlertDialog(
-            onDismissRequest = { showPlaintextIcsDialog = false },
-            title = { Text(stringResource(R.string.settings_plaintext_export_title)) },
-            text = {
-                Text(stringResource(R.string.settings_plaintext_export_body, formatLabel))
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showPlaintextIcsDialog = false
-                    onExportIcsConfirmed()
-                }) {
-                    Text(stringResource(R.string.settings_export_unencrypted))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPlaintextIcsDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-
     val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1412,6 +1395,7 @@ private fun DataPrivacySettings(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                 )
+                val hasAnyEvents = calendarEventCounts.values.any { it > 0 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = onImportIcs,
@@ -1420,11 +1404,84 @@ private fun DataPrivacySettings(
                             .height(44.dp),
                     ) { Text(stringResource(R.string.settings_ics_import_button)) }
                     OutlinedButton(
-                        onClick = { showPlaintextIcsDialog = true },
+                        onClick = onExportIcsConfirmed,
+                        enabled = hasAnyEvents,
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),
-                    ) { Text(stringResource(R.string.settings_ics_export_button)) }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_ics_export_all_button),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                if (calendars.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.settings_ics_export_by_calendar),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        calendars.forEach { cal ->
+                            val hasEvents = (calendarEventCounts[cal.id] ?: 0) > 0
+                            val exportCd = if (hasEvents) {
+                                stringResource(R.string.settings_ics_export_calendar_cd, cal.name)
+                            } else {
+                                stringResource(R.string.settings_ics_export_calendar_empty_cd, cal.name)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = hasEvents, role = Role.Button) {
+                                        onExportCalendarIcsConfirmed(cal)
+                                    }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp)
+                                    .semantics {
+                                        contentDescription = exportCd
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(cal.colorArgb).copy(alpha = if (hasEvents) 1f else 0.45f)),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = cal.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (hasEvents) MaterialTheme.colorScheme.onSurface else mutedColor,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        if (hasEvents) R.string.settings_ics_export_button
+                                        else R.string.settings_ics_export_empty_label,
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (hasEvents) MaterialTheme.colorScheme.primary else mutedColor,
+                                )
+                                if (hasEvents) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

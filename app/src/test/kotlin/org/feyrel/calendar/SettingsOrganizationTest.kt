@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -24,6 +26,7 @@ import org.feyrel.calendar.data.prefs.ThemePreference
 import org.feyrel.calendar.data.prefs.TimeFormatPreference
 import org.feyrel.calendar.model.CalendarAccount
 import org.feyrel.calendar.reminders.ReminderDeliveryStatus
+import org.feyrel.calendar.ui.icsExportFileName
 import org.feyrel.calendar.ui.settings.SettingsPage
 import org.feyrel.calendar.ui.settings.SettingsSheet
 import org.feyrel.calendar.ui.settings.SyncSettingsContent
@@ -87,6 +90,7 @@ class SettingsOrganizationTest {
                     onImportIcs = {},
                     onRestoreBackup = {},
                     calendars = calendarsState.value,
+                    calendarEventCounts = mapOf("cal-1" to 2),
                     onUpdateCalendar = { updated ->
                         calendarsState.value = calendarsState.value.map { if (it.id == updated.id) updated else it }
                     },
@@ -181,7 +185,9 @@ class SettingsOrganizationTest {
         composeRule.onNodeWithText("Back up").assertExists()
         composeRule.onNodeWithText("Restore").assertExists()
         composeRule.onNodeWithText("Import").assertExists()
-        composeRule.onNodeWithText("Export").assertExists()
+        composeRule.onNodeWithText("Export all").assertExists()
+        composeRule.onNodeWithText("Export by calendar").assertExists()
+        composeRule.onNodeWithContentDescription("Export Personal as ICS").assertExists()
         goBackHome()
 
         openCategory("Synchronization")
@@ -428,5 +434,106 @@ class SettingsOrganizationTest {
             "Expected intermediate heights between ${homeSheetHeight.value} and ${finalSheetHeight.value}, got $sampledHeights",
             sampledHeights.any { it > homeSheetHeight.value + 5f && it < finalSheetHeight.value - 5f },
         )
+    }
+
+    @Test
+    fun dataPrivacyExportsAllAndIndividualCalendarsSeparately() {
+        val personal = CalendarAccount(id = "cal-personal", name = "Personal", colorArgb = 0xFF7AA2F7, isDefault = true)
+        val work = CalendarAccount(id = "cal-work", name = "Work", colorArgb = 0xFF22C55E, isDefault = false)
+        var exportAllCalls = 0
+        val exportedCalendars = mutableListOf<CalendarAccount>()
+
+        composeRule.setContent {
+            FeyrelCalendarTheme(preference = ThemePreference.DARK) {
+                SettingsSheet(
+                    page = SettingsPage.DATA_PRIVACY,
+                    settings = AppSettings(),
+                    syncStatusSummary = "Not configured",
+                    onOpenPage = {},
+                    onDismiss = {},
+                    onSetTheme = {},
+                    onSetAccentColor = {},
+                    onSetBackgroundColor = {},
+                    onSetFontSize = {},
+                    onResetThemeColors = {},
+                    onSetWeekStart = {},
+                    onSetTimelineMode = {},
+                    onSetDefaultReminder = {},
+                    onSetHideLockScreen = {},
+                    onExportEncryptedBackup = {},
+                    onExportIcsConfirmed = { exportAllCalls++ },
+                    onExportCalendarIcsConfirmed = { exportedCalendars += it },
+                    onImportIcs = {},
+                    onRestoreBackup = {},
+                    calendars = listOf(personal, work),
+                    calendarEventCounts = mapOf(work.id to 3),
+                ) {}
+            }
+        }
+
+        composeRule.onNodeWithText("Export all")
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle {
+            assertEquals(1, exportAllCalls)
+            assertTrue(exportedCalendars.isEmpty())
+        }
+
+        composeRule.onNodeWithContentDescription("Personal has no events to export")
+            .performScrollTo()
+            .assertIsNotEnabled()
+        composeRule.onNodeWithText("Empty").assertExists()
+
+        composeRule.onNodeWithContentDescription("Export Work as ICS")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle {
+            assertEquals(1, exportAllCalls)
+            assertEquals(listOf(work), exportedCalendars)
+        }
+
+        assertEquals("feyrel-calendar-export.ics", icsExportFileName(null))
+        assertEquals("feyrel-calendar-Work.ics", icsExportFileName("Work"))
+        assertEquals("feyrel-calendar-My-Work-Q1.ics", icsExportFileName("  My / Work: Q1?  "))
+        assertEquals("feyrel-calendar-Работа.ics", icsExportFileName("Работа"))
+        assertEquals("feyrel-calendar-export.ics", icsExportFileName("///"))
+    }
+
+    @Test
+    fun dataPrivacyDisablesAllIcsExportsWhenNoEventsExist() {
+        val general = CalendarAccount(id = "cal-general", name = "General", colorArgb = 0xFF9CA3AF, isDefault = true)
+        composeRule.setContent {
+            FeyrelCalendarTheme(preference = ThemePreference.DARK) {
+                SettingsSheet(
+                    page = SettingsPage.DATA_PRIVACY,
+                    settings = AppSettings(),
+                    syncStatusSummary = "Not configured",
+                    onOpenPage = {},
+                    onDismiss = {},
+                    onSetTheme = {},
+                    onSetAccentColor = {},
+                    onSetBackgroundColor = {},
+                    onSetFontSize = {},
+                    onResetThemeColors = {},
+                    onSetWeekStart = {},
+                    onSetTimelineMode = {},
+                    onSetDefaultReminder = {},
+                    onSetHideLockScreen = {},
+                    onExportEncryptedBackup = {},
+                    onExportIcsConfirmed = {},
+                    onExportCalendarIcsConfirmed = {},
+                    onImportIcs = {},
+                    onRestoreBackup = {},
+                    calendars = listOf(general),
+                    calendarEventCounts = emptyMap(),
+                ) {}
+            }
+        }
+
+        composeRule.onNodeWithText("Export all").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("General has no events to export")
+            .performScrollTo()
+            .assertIsNotEnabled()
     }
 }

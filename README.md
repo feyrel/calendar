@@ -166,7 +166,7 @@ For a private backup, save an encrypted `.fcb` file. To share events with anothe
 
 Feyrel Calendar runs on **Android 8.0 or newer**. Download the APK from [GitHub Releases](https://github.com/feyrel/calendar/releases) and open it on your phone. Android may ask you to allow installation from your browser or file manager.
 
-To check the download on Linux, put the APK and its matching checksum in the same directory and run `sha256sum -c feyrel-calendar-0.1.0.apk.sha256`. With Android SDK Build Tools, run `apksigner verify --print-certs feyrel-calendar-0.1.0.apk` and compare the certificate SHA-256 digest with the release signing fingerprint below.
+To check the download on Linux, put the APK and its matching checksum in the same directory and run `sha256sum -c feyrel-calendar-0.2.0.apk.sha256`. With Android SDK Build Tools, run `apksigner verify --print-certs feyrel-calendar-0.2.0.apk` and compare the certificate SHA-256 digest with the release signing fingerprint below.
 
 ```text
 94101f80ed3524c037add7b1ffece2c01a80c9e94b6a99b0bc933c4708303991

@@ -54,6 +54,9 @@ class CalendarRepository(
     val activeEvents: Flow<List<CalendarEvent>> =
         dao.observeActiveEvents().map { rows -> rows.map { it.toDomain() } }.flowOn(Dispatchers.Default)
 
+    val activeEventCountsByCalendar: Flow<Map<String, Int>> =
+        dao.observeActiveEventCountsByCalendar().map { rows -> rows.associate { it.calendarId to it.count } }
+
     fun eventsInRange(
         first: LocalDate, last: LocalDate, zone: ZoneId, includeFollowing: Boolean,
     ): Flow<List<CalendarEvent>> = dao.observeEventsInRange(
@@ -85,15 +88,15 @@ class CalendarRepository(
         val existingDefault = all.firstOrNull { it.isDefault } ?: all.firstOrNull()
         if (existingDefault != null) {
             val domain = existingDefault.toDomain()
-            val stockName = when (domain.id) {
-                DEFAULT_CALENDAR_ID -> "General"
-                LEGACY_DEFAULT_CALENDAR_ID -> "Personal"
-                else -> null
-            }
-            val untouched = domain.isDefault && domain.name == stockName &&
-                domain.colorArgb == OLD_DEFAULT_CALENDAR_COLOR && domain.createdAtUtc == domain.updatedAtUtc
+            val isStockDefaultId = domain.id == DEFAULT_CALENDAR_ID || domain.id == LEGACY_DEFAULT_CALENDAR_ID
+            val isStockName = domain.name == DEFAULT_CALENDAR_NAME || domain.name == LEGACY_DEFAULT_CALENDAR_NAME
+            val isStockColor = domain.colorArgb == DEFAULT_CALENDAR_COLOR || domain.colorArgb == OLD_DEFAULT_CALENDAR_COLOR
+            val untouched = domain.isDefault && isStockDefaultId && isStockName && isStockColor &&
+                domain.createdAtUtc == domain.updatedAtUtc
+            val needsMigration = untouched &&
+                (domain.name != DEFAULT_CALENDAR_NAME || domain.colorArgb != DEFAULT_CALENDAR_COLOR)
             val nameAvailable = all.none { it.id != domain.id && it.name.equals(DEFAULT_CALENDAR_NAME, ignoreCase = true) }
-            return if (untouched && nameAvailable) {
+            return if (needsMigration && nameAvailable) {
                 saveCalendarInTx(domain.copy(name = DEFAULT_CALENDAR_NAME, colorArgb = DEFAULT_CALENDAR_COLOR))
             } else {
                 domain
@@ -118,7 +121,8 @@ class CalendarRepository(
     companion object {
         const val DEFAULT_CALENDAR_ID = "cal-default-general"
         const val LEGACY_DEFAULT_CALENDAR_ID = "cal-default-personal"
-        const val DEFAULT_CALENDAR_NAME = "Personal"
+        const val DEFAULT_CALENDAR_NAME = "General"
+        const val LEGACY_DEFAULT_CALENDAR_NAME = "Personal"
         const val DEFAULT_CALENDAR_COLOR = 0xFF9CA3AF
         private const val OLD_DEFAULT_CALENDAR_COLOR = 0xFF7AA2F7
         private const val REMINDER_CANDIDATE_LOOKBACK_MILLIS = 72L * 60 * 60 * 1000
@@ -481,6 +485,13 @@ class CalendarRepository(
     suspend fun exportAllToIcs(): String = withContext(Dispatchers.Default) {
         val events = dao.getAllEventsIncludingDeleted().map { it.toDomain() }.filter { !it.deleted }
         IcsCodec.exportToIcs(events, calendarName = "Feyrel Calendar")
+    }
+
+    suspend fun exportCalendarToIcs(calendarId: String): String = withContext(Dispatchers.Default) {
+        val calendar = dao.getCalendarById(calendarId)?.toDomain()?.takeUnless { it.deleted }
+            ?: error("Calendar not found")
+        val events = dao.getActiveEventsForCalendar(calendarId).map { it.toDomain() }
+        IcsCodec.exportToIcs(events, calendarName = calendar.name)
     }
 
     private suspend fun upsertEventsBatchInTx(events: List<CalendarEvent>) {

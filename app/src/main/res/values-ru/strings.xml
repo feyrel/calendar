@@ -93,6 +93,8 @@
     <string name="quick_add_selected_suffix">%1$s (выбрано)</string>
     <string name="quick_add_default_duration_suffix">%1$s (по умолч. %2$d мин)</string>
     <string name="quick_add_note_preview">Заметка: %1$s</string>
+    <string name="quick_add_multi_dates_more">%1$s (+%2$d)</string>
+    <string name="action_save_count">Сохранить (%1$d)</string>
     <string name="quick_add_reminder_chip_5m">!5м</string>
     <string name="quick_add_reminder_chip_10m">!10м</string>
     <string name="quick_add_reminder_chip_30m">!30м</string>
@@ -339,10 +341,6 @@
     <string name="settings_backup_passphrase_min_error">Введите минимум 8 символов</string>
     <string name="settings_backup_passphrase_mismatch_error">Пароли не совпадают</string>
     <string name="settings_choose_destination">Выбрать место</string>
-    <string name="settings_plaintext_export_title">Нешифрованный экспорт</string>
-    <string name="settings_plaintext_export_body">Экспорт в %1$s сохраняет названия, время, заметки и места в открытом виде в выбранный файл (включая облако, если выбрано). Для приватных копий используйте формат .fcb.</string>
-    <string name="settings_plaintext_format_ics">ICS (.ics)</string>
-    <string name="settings_export_unencrypted">Экспортировать без шифрования</string>
     <string name="settings_section_backup_transfer">Резервные копии и перенос</string>
     <string name="settings_backup_encrypted_label">Шифрованная копия (.fcb)</string>
     <string name="settings_backup_create_button">Создать</string>
@@ -350,6 +348,11 @@
     <string name="settings_backup_ics_label">Файл календаря (.ics, без шифрования)</string>
     <string name="settings_ics_import_button">Импорт</string>
     <string name="settings_ics_export_button">Экспорт</string>
+    <string name="settings_ics_export_all_button">Экспорт всех</string>
+    <string name="settings_ics_export_by_calendar">Экспорт по календарям</string>
+    <string name="settings_ics_export_calendar_cd">Экспортировать «%1$s» в ICS</string>
+    <string name="settings_ics_export_empty_label">Пусто</string>
+    <string name="settings_ics_export_calendar_empty_cd">В календаре «%1$s» нет событий для экспорта</string>
     <string name="settings_offline_footer">Всё хранится локально. Синхронизация опциональна и защищена сквозным шифрованием. Без телеметрии, аналитики и рекламы.</string>
 
     <!-- About -->
@@ -433,6 +436,7 @@
     <string name="decrypt_backup_title">Расшифровка копии</string>
     <string name="decrypt_backup_passphrase_label">Пароль копии</string>
     <string name="status_exported_ics">ICS-файл экспортирован</string>
+    <string name="status_exported_calendar_ics">Календарь «%1$s» экспортирован в ICS</string>
     <string name="status_ics_export_failed">Ошибка экспорта ICS: %1$s</string>
     <string name="status_ics_import_failed">Ошибка импорта ICS: %1$s</string>
     <string name="status_saved_encrypted_backup">Шифрованная копия (.fcb) сохранена</string>
@@ -443,7 +447,9 @@
     <string name="error_cannot_read_file">Не удалось прочитать файл</string>
     <string name="error_cannot_write_file">Не удалось записать файл</string>
     <string name="status_saved_event">Сохранено: «%1$s»</string>
+    <string name="status_saved_events_count">Сохранено событий (%1$d): «%2$s»</string>
     <string name="status_removed_event">Удалено: «%1$s»</string>
+    <string name="status_removed_events_count">Удалено событий (%1$d): «%2$s»</string>
     <string name="status_event_deleted">Событие удалено</string>
     <string name="status_occurrence_cancelled">Повторение отменено</string>
     <string name="status_occurrence_updated">Повторение обновлено</string>

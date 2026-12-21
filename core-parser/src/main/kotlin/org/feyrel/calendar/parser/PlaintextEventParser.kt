@@ -65,6 +65,21 @@ class PlaintextEventParser {
 
     private data class DurationMatch(val minutes: Int?, val lastIndex: Int)
 
+    private data class SpanTimeMatch(val time: LocalTime, val lastIndex: Int, val span: Pair<Int, Int>)
+
+    private data class ContinuousTimedSpan(
+        val firstIdx: Int,
+        val lastIdx: Int,
+        val startDate: LocalDate,
+        val startTime: LocalTime,
+        val endDate: LocalDate,
+        val endTime: LocalTime,
+        val d1Span: Pair<Int, Int>,
+        val t1Span: Pair<Int, Int>,
+        val d2Span: Pair<Int, Int>,
+        val t2Span: Pair<Int, Int>,
+    )
+
     private data class ParsedTimeEndpoint(
         val time: LocalTime?,
         val hour24: Int?,
@@ -223,6 +238,10 @@ class PlaintextEventParser {
         private val RELATIVE_START_PREPS = setOf("in", "через")
         private val DURATION_PREPS = setOf("for", "на")
         private val UNTIL_WORDS = setOf("until", "до")
+        private val RANGE_START_PREPS = setOf("from", "с")
+        private val RANGE_TO_PREPS_EN = setOf("to", "through", "-")
+        private val RANGE_TO_PREPS_RU = setOf("по", "до", "-")
+        private val SPAN_CONNECTORS = setOf("-", "to", "до", "по")
         private val AND_WORDS = setOf("and", "и")
         private val EVERY_WORDS = setOf("every", "каждый", "каждую", "каждое", "каждые")
         private val OTHER_WORDS = setOf("other", "второй", "вторую", "второе", "вторые")
@@ -599,18 +618,85 @@ class PlaintextEventParser {
             }
         }
 
-        // 5. Explicit Dates & Date Ranges
+        // 5. Explicit Dates, Date Ranges, Continuous Timed Spans & Multi-Date Lists
         var startDate: LocalDate? = null
         var endDateInclusive: LocalDate? = null
         var explicitDateCount = 0
         var firstDateSpan: Pair<Int, Int>? = null
+        var lastDateTokenIdx = -1
+        val additionalDatesList = mutableListOf<LocalDate>()
 
-        fun recordDate(s: LocalDate, e: LocalDate, spanStart: Int, spanEnd: Int) {
+        var startTime: LocalTime? = null
+        var endTime: LocalTime? = null
+        var durationMinutes: Int? = null
+        var explicitTimeCount = 0
+        var isContinuousTimedSpan = false
+
+        // 5a. Continuous multi-day timed span: "[from|с] <date1> [at|в] <time1> (-|to|до|по) <date2> [at|в] <time2>"
+        if (recurrenceRule == null) {
+            val spanMatch = findContinuousTimedSpan(tokens, used, today, context.use24HourClock, strings, displayLocale)
+            if (spanMatch != null) {
+                for (k in spanMatch.firstIdx..spanMatch.lastIdx) used[k] = true
+                val sZdt = spanMatch.startDate.atTime(spanMatch.startTime).atZone(context.zoneId)
+                val eZdt = spanMatch.endDate.atTime(spanMatch.endTime).atZone(context.zoneId)
+                val spanStartChar = tokens[spanMatch.firstIdx].start
+                val spanEndChar = tokens[spanMatch.lastIdx].endExclusive
+                if (!eZdt.isAfter(sZdt)) {
+                    val expr = input.substring(spanStartChar, spanEndChar)
+                    val msg = if (spanMatch.endDate.isBefore(spanMatch.startDate)) {
+                        strings.endDateBeforeStart(expr)
+                    } else {
+                        strings.endTimeBeforeStart(expr)
+                    }
+                    diagnostics += ParseDiagnostic(DiagnosticSeverity.ERROR, msg, spanStartChar, spanEndChar)
+                    spans += TokenSpan(spanStartChar, spanEndChar, SpanKind.ERROR)
+                } else {
+                    startDate = spanMatch.startDate
+                    endDateInclusive = spanMatch.endDate
+                    explicitDateCount = 1
+                    firstDateSpan = spanStartChar to spanEndChar
+                    lastDateTokenIdx = spanMatch.lastIdx
+                    startTime = spanMatch.startTime
+                    endTime = spanMatch.endTime
+                    durationMinutes = ChronoUnit.MINUTES.between(sZdt, eZdt).toInt()
+                    explicitTimeCount = 1
+                    isContinuousTimedSpan = true
+                    spans += TokenSpan(spanMatch.d1Span.first, spanMatch.d1Span.second, SpanKind.DATE)
+                    spans += TokenSpan(spanMatch.t1Span.first, spanMatch.t1Span.second, SpanKind.TIME)
+                    spans += TokenSpan(spanMatch.d2Span.first, spanMatch.d2Span.second, SpanKind.DATE)
+                    spans += TokenSpan(spanMatch.t2Span.first, spanMatch.t2Span.second, SpanKind.TIME)
+                }
+            }
+        }
+
+        fun recordDate(s: LocalDate, e: LocalDate, tokenFirstIdx: Int, tokenLastIdx: Int) {
+            val spanStart = tokens[tokenFirstIdx].start
+            val spanEnd = tokens[tokenLastIdx].endExclusive
+            val prevEndedWithComma = lastDateTokenIdx >= 0 && tokens[lastDateTokenIdx].raw.endsWith(',')
+            val connectedByAnd = lastDateTokenIdx >= 0 &&
+                tokenFirstIdx == lastDateTokenIdx + 2 &&
+                !used[lastDateTokenIdx + 1] &&
+                tokens[lastDateTokenIdx + 1].lower in AND_WORDS
+            val isConnectedList = explicitDateCount >= 1 &&
+                ((prevEndedWithComma && tokenFirstIdx == lastDateTokenIdx + 1) || connectedByAnd)
+            val canBatchList = isConnectedList &&
+                recurrenceRule == null &&
+                !isContinuousTimedSpan &&
+                startDate != null &&
+                startDate == endDateInclusive &&
+                s == e
+
             explicitDateCount++
             if (explicitDateCount == 1) {
                 startDate = s
                 endDateInclusive = e
                 firstDateSpan = spanStart to spanEnd
+                lastDateTokenIdx = tokenLastIdx
+                spans += TokenSpan(spanStart, spanEnd, SpanKind.DATE)
+            } else if (canBatchList) {
+                if (connectedByAnd) used[lastDateTokenIdx + 1] = true
+                additionalDatesList += s
+                lastDateTokenIdx = tokenLastIdx
                 spans += TokenSpan(spanStart, spanEnd, SpanKind.DATE)
             } else {
                 diagnostics += ParseDiagnostic(
@@ -637,7 +723,7 @@ class PlaintextEventParser {
             for (k in i..match.lastIndex) used[k] = true
             when (match) {
                 is DateForm -> {
-                    recordDate(match.start, match.endInclusive, tokens[i].start, tokens[match.lastIndex].endExclusive)
+                    recordDate(match.start, match.endInclusive, i, match.lastIndex)
                     match.rolledFrom?.let { passed ->
                         diagnostics += ParseDiagnostic(
                             DiagnosticSeverity.INFO,
@@ -655,11 +741,20 @@ class PlaintextEventParser {
             i = match.lastIndex + 1
         }
 
+        val additionalDates: List<LocalDate> = if (additionalDatesList.isNotEmpty() && startDate != null) {
+            val all = (listOf(startDate!!) + additionalDatesList).distinct().sorted()
+            startDate = all.first()
+            endDateInclusive = all.first()
+            val rest = all.drop(1)
+            if (rest.isNotEmpty()) {
+                diagnostics += ParseDiagnostic(DiagnosticSeverity.INFO, strings.multiDateBatchNotice(all.size))
+            }
+            rest
+        } else {
+            emptyList()
+        }
+
         // 6. Time & Time Ranges
-        var startTime: LocalTime? = null
-        var endTime: LocalTime? = null
-        var durationMinutes: Int? = null
-        var explicitTimeCount = 0
 
         fun recordTime(st: LocalTime, et: LocalTime?, spanStart: Int, spanEnd: Int) {
             explicitTimeCount++
@@ -971,22 +1066,65 @@ class PlaintextEventParser {
             }
         }
 
-        // A multi-day date range has no single start time. Saving one dropped every day
-        // after the first, while the preview and the form kept the whole range.
-        if (isMultiDayDateRange && rangeSpan != null && timedStart != null) {
-            diagnostics += ParseDiagnostic(
-                DiagnosticSeverity.ERROR,
-                strings.dateRangeWithTime,
-                rangeSpan.first,
-                rangeSpan.second,
-            )
-            spans += TokenSpan(rangeSpan.first, rangeSpan.second, SpanKind.ERROR)
+        // Multi-day date range with recurrence or time:
+        // - With a recurrence rule, the range bounds the series (startDate..untilDate) unless it is a
+        //   shorter all-day span for a weekly/monthly/yearly rule (e.g. "Conference yearly 21.12-24.12").
+        // - Without a recurrence rule, a date range combined with a time defaults to a DAILY series
+        //   bounded by the range (with an INFO notice), unless it was an explicit continuous timed span.
+        var isMultiDayOccurrence = isMultiDayDateRange && !isContinuousTimedSpan
+        if (isMultiDayDateRange && !isContinuousTimedSpan) {
+            val currentRule = recurrenceRule
+            if (currentRule != null) {
+                val spanDays = ChronoUnit.DAYS.between(firstDate, lastDate) + 1
+                val rangeBoundsRecurrence = timedStart != null || when (currentRule.frequency) {
+                    RecurrenceFrequency.DAILY -> true
+                    RecurrenceFrequency.WEEKLY -> spanDays >= 7L * currentRule.interval
+                    RecurrenceFrequency.MONTHLY -> spanDays >= 28L * currentRule.interval
+                    RecurrenceFrequency.YEARLY -> spanDays >= 365L * currentRule.interval
+                }
+                if (rangeBoundsRecurrence) {
+                    if (currentRule.untilDateIso != null || currentRule.count != null) {
+                        if (rangeSpan != null) {
+                            diagnostics += ParseDiagnostic(
+                                DiagnosticSeverity.AMBIGUITY,
+                                strings.dateRangeRecurrenceEndConflict,
+                                rangeSpan.first,
+                                rangeSpan.second,
+                            )
+                            spans += TokenSpan(rangeSpan.first, rangeSpan.second, SpanKind.AMBIGUOUS)
+                        }
+                    } else {
+                        recurrenceRule = currentRule.copy(untilDateIso = lastDate.toString())
+                        endDateInclusive = firstDate
+                        isMultiDayOccurrence = false
+                    }
+                }
+            } else if (timedStart != null) {
+                recurrenceRule = RecurrenceRule(
+                    frequency = RecurrenceFrequency.DAILY,
+                    untilDateIso = lastDate.toString(),
+                )
+                endDateInclusive = firstDate
+                isMultiDayOccurrence = false
+                diagnostics += ParseDiagnostic(
+                    DiagnosticSeverity.INFO,
+                    strings.dateRangeRepeatsDaily(firstDate.format(dayMonthFmt), lastDate.format(dayMonthFmt)),
+                    rangeSpan?.first,
+                    rangeSpan?.second,
+                )
+            }
         }
 
-        // 8. Consume dangling prepositions directly preceding claimed metadata tokens ("at 15:00", "on Friday")
+        // 8. Consume dangling prepositions directly preceding claimed metadata tokens ("at 15:00", "on Friday", "from 21.12")
         for (idx in tokens.indices.reversed()) {
-            if (!used[idx] && tokens[idx].lower in ORPHAN_PREPOSITIONS && used.getOrNull(idx + 1) == true) {
-                used[idx] = true
+            if (!used[idx] && used.getOrNull(idx + 1) == true) {
+                if (tokens[idx].lower in ORPHAN_PREPOSITIONS) {
+                    used[idx] = true
+                } else if (tokens[idx].lower in RANGE_START_PREPS &&
+                    spans.any { it.kind == SpanKind.DATE && it.start == tokens[idx + 1].start }
+                ) {
+                    used[idx] = true
+                }
             }
         }
 
@@ -1030,7 +1168,7 @@ class PlaintextEventParser {
             endTime = timedStart.plusMinutes(defaultMinutes.toLong())
         }
         // A range specifies wall-clock endpoints. A duration specifies elapsed minutes.
-        if (hasExplicitEndTime && timedStart != null && resolvedStartDate != null && !isMultiDayDateRange) {
+        if (hasExplicitEndTime && timedStart != null && resolvedStartDate != null && !isMultiDayOccurrence && !isContinuousTimedSpan) {
             val start = resolvedStartDate.atTime(timedStart).atZone(context.zoneId)
             val end = resolvedStartDate.atTime(requireNotNull(endTime)).atZone(context.zoneId)
             if (start.toLocalTime() != timedStart || end.toLocalTime() != endTime || !end.isAfter(start)) {
@@ -1039,7 +1177,7 @@ class PlaintextEventParser {
                 durationMinutes = ChronoUnit.MINUTES.between(start, end).toInt()
             }
         }
-        val computedEndZdt = if (timedStart != null && resolvedStartDate != null && durationMinutes != null && !isMultiDayDateRange) {
+        val computedEndZdt = if (timedStart != null && resolvedStartDate != null && durationMinutes != null && !isMultiDayOccurrence && !isContinuousTimedSpan) {
             (relativeStart ?: resolvedStartDate.atTime(timedStart).atZone(context.zoneId))
                 .plusMinutes(durationMinutes!!.toLong())
         } else null
@@ -1119,6 +1257,7 @@ class PlaintextEventParser {
             diagnostics = diagnostics,
             zoneId = context.zoneId,
             relativeStartInstant = relativeStart?.toInstant(),
+            additionalDates = additionalDates,
         )
     }
 
@@ -1248,6 +1387,14 @@ class PlaintextEventParser {
                     in WEEKEND_NOUNS -> return weeklyOn(tokens, used, i, i + 1, WEEKEND_DAYS, today, spans)
                 }
 
+                // "every mon-fri" / "каждые пн-пт"
+                val everyRange = parseWeekdayRange(tokens, used, i + 1)
+                if (everyRange != null) {
+                    val (dows, lastIdx) = everyRange
+                    val days = expandWeekdayRange(dows.first, dows.second)
+                    return weeklyOn(tokens, used, i, lastIdx, days, today, spans)
+                }
+
                 // "every mon [and] wed [and] fri" / "каждый пн и ср"
                 val firstDow = WEEKDAYS[next.trimEnd(',')]
                 if (firstDow != null) {
@@ -1342,8 +1489,17 @@ class PlaintextEventParser {
                 }
             }
 
-            // "по понедельникам", "по пн и ср", "по будням", "по выходным"
-            if (w == "по" && i + 1 < tokens.size && !used[i + 1]) {
+            // "по понедельникам", "по пн и ср", "по пн-пт", "по будням", "по выходным"
+            // Do not intercept "по <weekday>" when it closes a "с <weekday> по <weekday>" range.
+            if (w == "по" && i + 1 < tokens.size && !used[i + 1] &&
+                !(i >= 2 && tokens[i - 2].lower == "с")
+            ) {
+                val poRange = parseWeekdayRange(tokens, used, i + 1)
+                if (poRange != null) {
+                    val (dows, lastIdx) = poRange
+                    val days = expandWeekdayRange(dows.first, dows.second)
+                    return weeklyOn(tokens, used, i, lastIdx, days, today, spans)
+                }
                 val next = tokens[i + 1].lower.trimEnd(',')
                 when {
                     next in WEEKDAY_NOUNS -> {
@@ -1476,6 +1632,130 @@ class PlaintextEventParser {
             earliestWeekdayOnOrAfter(today, days)
     }
 
+    private fun parseWeekdayRange(
+        tokens: List<LexToken>,
+        used: BooleanArray,
+        index: Int,
+    ): Pair<Pair<DayOfWeek, DayOfWeek>, Int>? {
+        if (index >= tokens.size || used[index]) return null
+        val tok = tokens[index]
+        val dashIdx = tok.lower.indexOf('-')
+        if (dashIdx > 0 && dashIdx < tok.lower.lastIndex && tok.lower.indexOf('-', dashIdx + 1) == -1) {
+            val left = WEEKDAYS[tok.lower.substring(0, dashIdx)]
+            val right = WEEKDAYS[tok.lower.substring(dashIdx + 1)]
+            if (left != null && right != null && left != right) {
+                return (left to right) to index
+            }
+        }
+        val left = WEEKDAYS[tok.lower]
+        if (left != null && index + 2 < tokens.size && !used[index + 1] && !used[index + 2] &&
+            tokens[index + 1].text == "-"
+        ) {
+            val right = WEEKDAYS[tokens[index + 2].lower]
+            if (right != null && left != right) {
+                return (left to right) to (index + 2)
+            }
+        }
+        return null
+    }
+
+    private fun expandWeekdayRange(start: DayOfWeek, end: DayOfWeek): Set<DayOfWeek> {
+        val result = linkedSetOf(start)
+        var cursor = start
+        while (cursor != end) {
+            cursor = cursor.plus(1)
+            result += cursor
+        }
+        return result
+    }
+
+    private fun parseSpanTime(
+        tokens: List<LexToken>,
+        used: BooleanArray,
+        index: Int,
+        use24HourClock: Boolean,
+    ): SpanTimeMatch? {
+        if (index >= tokens.size || used[index]) return null
+        var tIdx = index
+        val hasAtPrep = tokens[tIdx].lower in AT_PREPOSITIONS
+        if (hasAtPrep) {
+            tIdx++
+            if (tIdx >= tokens.size || used[tIdx]) return null
+        }
+        val tok = tokens[tIdx]
+        val spanStart = tokens[index].start
+        if (tok.lower in NOON_WORDS) {
+            return SpanTimeMatch(LocalTime.NOON, tIdx, spanStart to tok.endExclusive)
+        }
+        if (TIME_24_RE.matches(tok.lower) || TIME_12_RE.matches(tok.lower)) {
+            val parsed = parseSingleTime(tok.lower) ?: return null
+            return SpanTimeMatch(parsed, tIdx, spanStart to tok.endExclusive)
+        }
+        if (hasAtPrep && BARE_HOUR_2D_RE.matches(tok.text)) {
+            val h = tok.text.toIntOrNull()
+            if (h != null && h in 0..23 && (use24HourClock || h == 0 || tok.text.length == 2)) {
+                return SpanTimeMatch(LocalTime.of(h, 0), tIdx, spanStart to tok.endExclusive)
+            }
+        }
+        return null
+    }
+
+    private fun findContinuousTimedSpan(
+        tokens: List<LexToken>,
+        used: BooleanArray,
+        today: LocalDate,
+        use24HourClock: Boolean,
+        strings: ParserStrings,
+        displayLocale: Locale,
+    ): ContinuousTimedSpan? {
+        for (i in tokens.indices) {
+            if (used[i]) continue
+            val leadLower = tokens[i].lower
+            val hasLeadPrep = leadLower in RANGE_START_PREPS
+            val d1Start = if (hasLeadPrep) i + 1 else i
+            if (d1Start >= tokens.size || used[d1Start]) continue
+            val d1Match = matchDateForm(tokens, used, d1Start, today, strings, displayLocale, allowRange = false) as? DateForm
+                ?: continue
+            if (d1Match.start != d1Match.endInclusive) continue
+
+            val t1Start = d1Match.lastIndex + 1
+            val t1Match = parseSpanTime(tokens, used, t1Start, use24HourClock) ?: continue
+
+            val connIdx = t1Match.lastIndex + 1
+            if (connIdx >= tokens.size || used[connIdx]) continue
+            val conn = tokens[connIdx].lower
+            val validConn = when (leadLower) {
+                "from" -> conn in RANGE_TO_PREPS_EN
+                "с" -> conn in RANGE_TO_PREPS_RU
+                else -> conn in SPAN_CONNECTORS
+            }
+            if (!validConn) continue
+
+            val d2Start = connIdx + 1
+            if (d2Start >= tokens.size || used[d2Start]) continue
+            val d2Match = matchDateForm(tokens, used, d2Start, today, strings, displayLocale, allowRange = false) as? DateForm
+                ?: continue
+            if (d2Match.start != d2Match.endInclusive) continue
+
+            val t2Start = d2Match.lastIndex + 1
+            val t2Match = parseSpanTime(tokens, used, t2Start, use24HourClock) ?: continue
+
+            return ContinuousTimedSpan(
+                firstIdx = i,
+                lastIdx = t2Match.lastIndex,
+                startDate = d1Match.start,
+                startTime = t1Match.time,
+                endDate = d2Match.start,
+                endTime = t2Match.time,
+                d1Span = tokens[d1Start].start to tokens[d1Match.lastIndex].endExclusive,
+                t1Span = t1Match.span,
+                d2Span = tokens[d2Start].start to tokens[d2Match.lastIndex].endExclusive,
+                t2Span = t2Match.span,
+            )
+        }
+        return null
+    }
+
     /**
      * One date form that starts at [index]: a [DateForm], a [RejectedDate] when the text has
      * the shape of a date but is not a usable one, or null when no date form starts there.
@@ -1487,56 +1767,190 @@ class PlaintextEventParser {
         today: LocalDate,
         strings: ParserStrings,
         displayLocale: Locale,
+        allowRange: Boolean = true,
     ): DateMatch? {
         val tok = tokens[index]
         val startsWithDigit = tok.text.firstOrNull()?.let { it in '0'..'9' } == true
 
         fun rejected(diagnostic: ParseDiagnostic, lastIndex: Int = index) = RejectedDate(lastIndex, diagnostic)
 
-        // Multi-day DD.MM-DD.MM range
-        if (startsWithDigit) {
-            val dotRange = DOT_DATE_RANGE_RE.matchEntire(tok.text)
-            if (dotRange != null) {
-                val d1Num = dotRange.groupValues[1].toIntOrNull()
-                val m1Num = dotRange.groupValues[2].toIntOrNull()
-                val y1Str = dotRange.groupValues[3]
-                val d2Num = dotRange.groupValues[4].toIntOrNull()
-                val m2Num = dotRange.groupValues[5].toIntOrNull()
-                val y2Str = dotRange.groupValues[6]
-
-                val first: YearlessDate
-                val second: YearlessDate
-                if (y1Str.isEmpty() && y2Str.isNotEmpty()) {
-                    // Inherit explicit end year for start (e.g. "10.07-12.07.2027" -> both 2027; "28.12-03.01.2027" -> 2026..2027)
-                    second = resolveWithRoll(d2Num, m2Num, y2Str, today)
-                    val endYear = second.date?.year
-                    val startYear = if (endYear != null && m1Num != null && m2Num != null && m1Num > m2Num) {
-                        endYear - 1
-                    } else endYear
-                    val firstDate = if (startYear != null) safeLocalDate(startYear, m1Num, d1Num) else null
-                    first = YearlessDate(firstDate, null)
-                } else {
-                    first = resolveWithRoll(d1Num, m1Num, y1Str, today)
-                    val d1 = first.date
-                    if (y2Str.isNotEmpty() || d1 == null) {
-                        second = resolveWithRoll(d2Num, m2Num, y2Str, d1 ?: today)
-                    } else {
-                        // Only roll year-less end to next year on a real year-boundary wrap (e.g. Dec -> Jan),
-                        // never for same-month reversals like "12.07-10.07".
-                        val targetYear = if (m1Num != null && m2Num != null && m1Num > m2Num) d1.year + 1 else d1.year
-                        second = YearlessDate(safeLocalDate(targetYear, m2Num, d2Num), null)
+        if (allowRange) {
+            // Prepositional date range: "from <date1> to|through|- <date2>" or "с <date1> по|до|- <date2>"
+            if (tok.lower in RANGE_START_PREPS && index + 3 < tokens.size && !used[index + 1]) {
+                val allowedTo = if (tok.lower == "from") RANGE_TO_PREPS_EN else RANGE_TO_PREPS_RU
+                val d1Match = matchDateForm(tokens, used, index + 1, today, strings, displayLocale, allowRange = false)
+                if (d1Match is DateForm && d1Match.start == d1Match.endInclusive) {
+                    val toIdx = d1Match.lastIndex + 1
+                    if (toIdx + 1 < tokens.size && !used[toIdx] && !used[toIdx + 1] && tokens[toIdx].lower in allowedTo) {
+                        val d2StartIdx = toIdx + 1
+                        val d2Dow = WEEKDAYS[tokens[d2StartIdx].lower]
+                        if (d2Dow != null && d1Match.lastIndex == index + 1 && WEEKDAYS.containsKey(tokens[index + 1].lower)) {
+                            val end = nextWeekdayOnOrAfter(d1Match.start, d2Dow)
+                            return DateForm(d1Match.start, end, d2StartIdx, rolledFrom = d1Match.rolledFrom)
+                        }
+                        val d2Match = matchDateForm(tokens, used, d2StartIdx, today, strings, displayLocale, allowRange = false)
+                        if (d2Match is DateForm && d2Match.start == d2Match.endInclusive) {
+                            return if (d2Match.start.isBefore(d1Match.start)) {
+                                val expr = (index..d2Match.lastIndex).joinToString(" ") { tokens[it].text }
+                                rejected(
+                                    ParseDiagnostic(
+                                        DiagnosticSeverity.ERROR,
+                                        strings.endDateBeforeStart(expr),
+                                        tok.start,
+                                        tokens[d2Match.lastIndex].endExclusive,
+                                    ),
+                                    d2Match.lastIndex,
+                                )
+                            } else {
+                                DateForm(d1Match.start, d2Match.start, d2Match.lastIndex, rolledFrom = d1Match.rolledFrom)
+                            }
+                        }
                     }
                 }
-                val d1 = first.date
-                val d2 = second.date
+            }
+
+            // Weekday range: "Mon-Fri", "пн-пт", "Mon - Fri"
+            val weekdayRange = parseWeekdayRange(tokens, used, index)
+            if (weekdayRange != null) {
+                val (dows, lastIdx) = weekdayRange
+                val start = nextWeekdayOnOrAfter(today, dows.first)
+                val end = nextWeekdayOnOrAfter(start, dows.second)
+                return DateForm(start, end, lastIdx)
+            }
+
+            // Named month day ranges: "21-24 Dec [2027]", "21-24 of Dec", "Dec 21-24 [2027]", "21-24 декабря"
+            fun namedDayRange(d1: Int, d2: Int, monthValue: Int, head: Int, monthOrRangeLastIdx: Int): DateMatch {
+                val yearCandidate = if (monthOrRangeLastIdx + 1 < tokens.size && !used[monthOrRangeLastIdx + 1] &&
+                    YEAR_RE.matches(tokens[monthOrRangeLastIdx + 1].text)
+                ) {
+                    tokens[monthOrRangeLastIdx + 1].takeIf { (it.text.toIntOrNull() ?: 0) in MIN_EXPLICIT_YEAR..MAX_EXPLICIT_YEAR }
+                } else null
+                val lastIdx = if (yearCandidate != null) monthOrRangeLastIdx + 1 else monthOrRangeLastIdx
+                val rawLabel = (head..lastIdx).joinToString(" ") { tokens[it].text }
+                val first = resolveWithRoll(d1, monthValue, yearCandidate?.text ?: "", today)
+                val startDate = first.date
+                val endDate = if (startDate != null) safeLocalDate(startDate.year, monthValue, d2) else null
                 return when {
-                    d1 == null || d2 == null ->
-                        rejected(ParseDiagnostic(DiagnosticSeverity.ERROR, strings.invalidDateRange(tok.text), tok.start, tok.endExclusive))
-                    d2.isBefore(d1) ->
-                        rejected(ParseDiagnostic(DiagnosticSeverity.ERROR, strings.endDateBeforeStart(tok.text), tok.start, tok.endExclusive))
-                    else -> DateForm(d1, d2, index, rolledFrom = first.rolledFrom)
+                    startDate == null || endDate == null ->
+                        rejected(
+                            ParseDiagnostic(
+                                DiagnosticSeverity.ERROR,
+                                strings.invalidDateRange(rawLabel),
+                                tokens[head].start,
+                                tokens[lastIdx].endExclusive,
+                            ),
+                            lastIdx,
+                        )
+                    endDate.isBefore(startDate) ->
+                        rejected(
+                            ParseDiagnostic(
+                                DiagnosticSeverity.ERROR,
+                                strings.endDateBeforeStart(rawLabel),
+                                tokens[head].start,
+                                tokens[lastIdx].endExclusive,
+                            ),
+                            lastIdx,
+                        )
+                    else -> DateForm(startDate, endDate, lastIdx, rolledFrom = first.rolledFrom)
                 }
             }
+
+            if (startsWithDigit) {
+                val bareDayRange = BARE_HOUR_RANGE_RE.matchEntire(tok.text)
+                if (bareDayRange != null && index + 1 < tokens.size && !used[index + 1]) {
+                    val d1 = bareDayRange.groupValues[1].toIntOrNull()
+                    val d2 = bareDayRange.groupValues[2].toIntOrNull()
+                    if (d1 != null && d2 != null) {
+                        MONTHS[tokens[index + 1].lower]?.let { return namedDayRange(d1, d2, it.value, index, index + 1) }
+                        if (tokens[index + 1].lower == "of" && index + 2 < tokens.size && !used[index + 2]) {
+                            MONTHS[tokens[index + 2].lower]?.let { return namedDayRange(d1, d2, it.value, index, index + 2) }
+                        }
+                    }
+                }
+            }
+            val leadMonth = MONTHS[tok.lower]
+            if (leadMonth != null && index + 1 < tokens.size && !used[index + 1]) {
+                val bareDayRange = BARE_HOUR_RANGE_RE.matchEntire(tokens[index + 1].text)
+                if (bareDayRange != null) {
+                    val d1 = bareDayRange.groupValues[1].toIntOrNull()
+                    val d2 = bareDayRange.groupValues[2].toIntOrNull()
+                    if (d1 != null && d2 != null) {
+                        return namedDayRange(d1, d2, leadMonth.value, index, index + 1)
+                    }
+                }
+            }
+
+            // Multi-day DD.MM-DD.MM range
+            if (startsWithDigit) {
+                val dotRange = DOT_DATE_RANGE_RE.matchEntire(tok.text)
+                if (dotRange != null) {
+                    val d1Num = dotRange.groupValues[1].toIntOrNull()
+                    val m1Num = dotRange.groupValues[2].toIntOrNull()
+                    val y1Str = dotRange.groupValues[3]
+                    val d2Num = dotRange.groupValues[4].toIntOrNull()
+                    val m2Num = dotRange.groupValues[5].toIntOrNull()
+                    val y2Str = dotRange.groupValues[6]
+
+                    val first: YearlessDate
+                    val second: YearlessDate
+                    if (y1Str.isEmpty() && y2Str.isNotEmpty()) {
+                        // Inherit explicit end year for start (e.g. "10.07-12.07.2027" -> both 2027; "28.12-03.01.2027" -> 2026..2027)
+                        second = resolveWithRoll(d2Num, m2Num, y2Str, today)
+                        val endYear = second.date?.year
+                        val startYear = if (endYear != null && m1Num != null && m2Num != null && m1Num > m2Num) {
+                            endYear - 1
+                        } else endYear
+                        val firstDate = if (startYear != null) safeLocalDate(startYear, m1Num, d1Num) else null
+                        first = YearlessDate(firstDate, null)
+                    } else {
+                        first = resolveWithRoll(d1Num, m1Num, y1Str, today)
+                        val d1 = first.date
+                        if (y2Str.isNotEmpty() || d1 == null) {
+                            second = resolveWithRoll(d2Num, m2Num, y2Str, d1 ?: today)
+                        } else {
+                            // Only roll year-less end to next year on a real year-boundary wrap (e.g. Dec -> Jan),
+                            // never for same-month reversals like "12.07-10.07".
+                            val targetYear = if (m1Num != null && m2Num != null && m1Num > m2Num) d1.year + 1 else d1.year
+                            second = YearlessDate(safeLocalDate(targetYear, m2Num, d2Num), null)
+                        }
+                    }
+                    val d1 = first.date
+                    val d2 = second.date
+                    return when {
+                        d1 == null || d2 == null ->
+                            rejected(ParseDiagnostic(DiagnosticSeverity.ERROR, strings.invalidDateRange(tok.text), tok.start, tok.endExclusive))
+                        d2.isBefore(d1) ->
+                            rejected(ParseDiagnostic(DiagnosticSeverity.ERROR, strings.endDateBeforeStart(tok.text), tok.start, tok.endExclusive))
+                        else -> DateForm(d1, d2, index, rolledFrom = first.rolledFrom)
+                    }
+                }
+            }
+
+            // Spaced hyphen date range: "<singleDate1> - <singleDate2>" (e.g. "21 Dec - 24 Dec", "2026-12-21 - 2026-12-24")
+            val firstSingle = matchDateForm(tokens, used, index, today, strings, displayLocale, allowRange = false)
+            if (firstSingle is DateForm && firstSingle.start == firstSingle.endInclusive) {
+                val dashIdx = firstSingle.lastIndex + 1
+                if (dashIdx + 1 < tokens.size && !used[dashIdx] && !used[dashIdx + 1] && tokens[dashIdx].text == "-") {
+                    val secondSingle = matchDateForm(tokens, used, dashIdx + 1, today, strings, displayLocale, allowRange = false)
+                    if (secondSingle is DateForm && secondSingle.start == secondSingle.endInclusive) {
+                        return if (secondSingle.start.isBefore(firstSingle.start)) {
+                            val expr = (index..secondSingle.lastIndex).joinToString(" ") { tokens[it].text }
+                            rejected(
+                                ParseDiagnostic(
+                                    DiagnosticSeverity.ERROR,
+                                    strings.endDateBeforeStart(expr),
+                                    tok.start,
+                                    tokens[secondSingle.lastIndex].endExclusive,
+                                ),
+                                secondSingle.lastIndex,
+                            )
+                        } else {
+                            DateForm(firstSingle.start, secondSingle.start, secondSingle.lastIndex, rolledFrom = firstSingle.rolledFrom)
+                        }
+                    }
+                }
+            }
+            return firstSingle
         }
 
         val relativeDayOffset = RELATIVE_DATE_OFFSETS[tok.lower]

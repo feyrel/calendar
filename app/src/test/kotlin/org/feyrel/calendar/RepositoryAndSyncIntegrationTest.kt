@@ -269,4 +269,68 @@ class RepositoryAndSyncIntegrationTest {
             assertEquals(cal.id, repo.getEventsByIds(listOf(event.id)).single().calendarId)
         }
     }
+
+    @Test
+    fun exportCalendarToIcs_exportsOnlySelectedCalendarEventsAndName() = runBlocking {
+        val personal = repo.ensureDefaultCalendar()
+        val work = repo.saveCalendar(
+            org.feyrel.calendar.model.CalendarAccount(
+                id = "cal-work",
+                name = "Work",
+                colorArgb = 0xFF22C55E,
+                visible = true,
+                isDefault = false,
+            )
+        )
+
+        repo.saveEvent(
+            CalendarEvent(
+                id = "evt-personal",
+                calendarId = personal.id,
+                title = "Family Dinner",
+                allDay = true,
+                startEpochMillis = 0L,
+                endEpochMillis = 1L,
+                startDateIso = "2027-01-05",
+                endDateIso = "2027-01-05",
+            )
+        )
+        repo.saveEvent(
+            CalendarEvent(
+                id = "evt-work-active",
+                calendarId = work.id,
+                title = "Sprint Planning",
+                allDay = true,
+                startEpochMillis = 0L,
+                endEpochMillis = 1L,
+                startDateIso = "2027-01-06",
+                endDateIso = "2027-01-06",
+            )
+        )
+        repo.saveEvent(
+            CalendarEvent(
+                id = "evt-work-deleted",
+                calendarId = work.id,
+                title = "Cancelled Sync",
+                allDay = true,
+                startEpochMillis = 0L,
+                endEpochMillis = 1L,
+                startDateIso = "2027-01-07",
+                endDateIso = "2027-01-07",
+            )
+        )
+        repo.deleteEventSeries("evt-work-deleted")
+
+        val workIcs = repo.exportCalendarToIcs(work.id)
+        assertTrue(workIcs.contains("X-WR-CALNAME:Work"))
+        assertTrue(workIcs.contains("SUMMARY:Sprint Planning"))
+        assertFalse(workIcs.contains("SUMMARY:Family Dinner"))
+        assertFalse(workIcs.contains("SUMMARY:Cancelled Sync"))
+
+        val allIcs = repo.exportAllToIcs()
+        assertTrue(allIcs.contains("X-WR-CALNAME:Feyrel Calendar"))
+        assertTrue(allIcs.contains("SUMMARY:Family Dinner"))
+        assertTrue(allIcs.contains("SUMMARY:Sprint Planning"))
+        assertFalse(allIcs.contains("SUMMARY:Cancelled Sync"))
+    }
 }

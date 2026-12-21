@@ -194,6 +194,27 @@ internal class ParserStrings private constructor(private val russian: Boolean) {
             "A date range cannot have a time. Use one date with the time, or drop the time for an all-day range"
         }
 
+    fun dateRangeRepeatsDaily(startFormatted: String, endFormatted: String): String =
+        if (russian) {
+            "Повторяется ежедневно с $startFormatted по $endFormatted"
+        } else {
+            "Repeats daily from $startFormatted to $endFormatted"
+        }
+
+    val dateRangeRecurrenceEndConflict: String
+        get() = if (russian) {
+            "Диапазон дат уже задаёт окончание серии — уберите «до» или количество повторений"
+        } else {
+            "The date range already sets when the series ends — remove 'until' or the count"
+        }
+
+    fun multiDateBatchNotice(count: Int): String =
+        if (russian) {
+            "Будет создано отдельных событий: $count"
+        } else {
+            "Will create $count separate events"
+        }
+
     val addEventTitle: String
         get() = if (russian) "Добавьте название события" else "Add an event title"
 
@@ -292,6 +313,10 @@ internal class ParserStrings private constructor(private val russian: Boolean) {
             SyntaxHelpItem("Meeting fri 14:00 !30m", "Next Friday + 30m reminder"),
             SyntaxHelpItem("Standup daily 09:30 for 15m #work", "Daily recurrence + duration + calendar tag"),
             SyntaxHelpItem("Conference 10.07-12.07", "Multi-day all-day event"),
+            SyntaxHelpItem("Meeting daily at 17 21.12-24.12", "Daily series bounded by a date range"),
+            SyntaxHelpItem("Work 09:00-17:00 Mon-Fri", "Daily timed series for Mon–Fri"),
+            SyntaxHelpItem("Dentist 21.12, 23.12, 27.12 15:00", "Separate events on multiple dates"),
+            SyntaxHelpItem("Flight 21.12 22:00 - 22.12 06:00", "Continuous multi-day timed event"),
             SyntaxHelpItem("Rent every month 2026-12-01 !1d", "Monthly recurrence + ISO date + 1-day reminder"),
             SyntaxHelpItem("Call Jun 3 2:30pm-3pm !10", "Month name + 12h time + 10m reminder"),
             SyntaxHelpItem("Meeting tmr 14:00 // bring laptop", "Everything after // is the note"),
@@ -307,6 +332,10 @@ internal class ParserStrings private constructor(private val russian: Boolean) {
             SyntaxHelpItem("Встреча пт 14:00 !30м", "Ближайшая пятница + напоминание за 30 минут"),
             SyntaxHelpItem("Стендап ежедневно 09:30 на 15м #работа", "Ежедневный повтор + длительность + календарь"),
             SyntaxHelpItem("Конференция 10.07-12.07", "Многодневное событие на весь день"),
+            SyntaxHelpItem("Встреча ежедневно в 17 21.12-24.12", "Ежедневный повтор в диапазоне дат"),
+            SyntaxHelpItem("Работа 09:00-17:00 пн-пт", "Ежедневное событие с пн по пт"),
+            SyntaxHelpItem("Стоматолог 21.12, 23.12, 27.12 15:00", "Отдельные события на несколько дат"),
+            SyntaxHelpItem("Рейс 21.12 22:00 - 22.12 06:00", "Непрерывное событие на несколько дней со временем"),
             SyntaxHelpItem("Аренда каждый месяц 2026-12-01 !1д", "Ежемесячный повтор + дата + напоминание за 1 день"),
             SyntaxHelpItem("Встреча 3 июн 14:30-15:00 !10", "Месяц словом + время + напоминание за 10 минут"),
             SyntaxHelpItem("Совещание завтра 14:00 // взять ноутбук", "Все после // сохраняется как заметка"),

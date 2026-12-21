@@ -84,7 +84,11 @@ data class ParseResult(
     val diagnostics: List<ParseDiagnostic>,
     val zoneId: ZoneId,
     val relativeStartInstant: Instant? = null,
+    val additionalDates: List<LocalDate> = emptyList(),
 ) {
+    val allDates: List<LocalDate>
+        get() = if (startDate == null) emptyList() else listOf(startDate) + additionalDates
+
     val hasErrors: Boolean
         get() = diagnostics.any { it.severity == DiagnosticSeverity.ERROR }
 
@@ -152,6 +156,27 @@ data class ParseResult(
                 reminders = reminders,
                 createdAtUtc = nowEpochMillis,
                 updatedAtUtc = nowEpochMillis,
+            )
+        }
+    }
+
+    fun toCalendarEvents(
+        fallbackCalendarId: String,
+        nowEpochMillis: Long = System.currentTimeMillis(),
+    ): List<CalendarEvent> {
+        require(canSave) { "Cannot build CalendarEvents from incomplete or invalid ParseResult" }
+        if (additionalDates.isEmpty()) {
+            return listOf(toCalendarEvent(fallbackCalendarId, nowEpochMillis = nowEpochMillis))
+        }
+        return allDates.map { date ->
+            copy(
+                startDate = date,
+                endDateInclusive = date,
+                additionalDates = emptyList(),
+            ).toCalendarEvent(
+                fallbackCalendarId = fallbackCalendarId,
+                eventId = UUID.randomUUID().toString(),
+                nowEpochMillis = nowEpochMillis,
             )
         }
     }

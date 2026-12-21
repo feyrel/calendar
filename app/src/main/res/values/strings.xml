@@ -89,6 +89,8 @@
     <string name="quick_add_selected_suffix">%1$s (selected)</string>
     <string name="quick_add_default_duration_suffix">%1$s (default %2$dm)</string>
     <string name="quick_add_note_preview">Note: %1$s</string>
+    <string name="quick_add_multi_dates_more">%1$s (+%2$d)</string>
+    <string name="action_save_count">Save (%1$d)</string>
     <string name="quick_add_reminder_chip_5m">!5m</string>
     <string name="quick_add_reminder_chip_10m">!10m</string>
     <string name="quick_add_reminder_chip_30m">!30m</string>
@@ -333,10 +335,6 @@
     <string name="settings_backup_passphrase_min_error">Use at least 8 characters</string>
     <string name="settings_backup_passphrase_mismatch_error">Passphrases do not match</string>
     <string name="settings_choose_destination">Choose Destination</string>
-    <string name="settings_plaintext_export_title">Unencrypted Plaintext Export</string>
-    <string name="settings_plaintext_export_body">Exporting to %1$s writes event titles, times, notes, and locations in readable plaintext to the chosen file (including cloud storage if selected). Use Encrypted Backup (.fcb) for private backups.</string>
-    <string name="settings_plaintext_format_ics">ICS (.ics)</string>
-    <string name="settings_export_unencrypted">Export Unencrypted</string>
     <string name="settings_section_backup_transfer">Backup &amp; Transfer</string>
     <string name="settings_backup_encrypted_label">Encrypted backup (.fcb)</string>
     <string name="settings_backup_create_button">Back up</string>
@@ -344,6 +342,11 @@
     <string name="settings_backup_ics_label">Calendar file (.ics, unencrypted)</string>
     <string name="settings_ics_import_button">Import</string>
     <string name="settings_ics_export_button">Export</string>
+    <string name="settings_ics_export_all_button">Export all</string>
+    <string name="settings_ics_export_by_calendar">Export by calendar</string>
+    <string name="settings_ics_export_calendar_cd">Export %1$s as ICS</string>
+    <string name="settings_ics_export_empty_label">Empty</string>
+    <string name="settings_ics_export_calendar_empty_cd">%1$s has no events to export</string>
     <string name="settings_offline_footer">Everything is stored locally. Sync is optional and end-to-end encrypted. No telemetry, analytics, or ads.</string>
 
     <!-- About -->
@@ -427,6 +430,7 @@
     <string name="decrypt_backup_title">Decrypt Backup</string>
     <string name="decrypt_backup_passphrase_label">Backup passphrase</string>
     <string name="status_exported_ics">Exported ICS file</string>
+    <string name="status_exported_calendar_ics">Exported \"%1$s\" to ICS</string>
     <string name="status_ics_export_failed">ICS export failed: %1$s</string>
     <string name="status_ics_import_failed">ICS import failed: %1$s</string>
     <string name="status_saved_encrypted_backup">Saved encrypted backup (.fcb)</string>
@@ -437,7 +441,9 @@
     <string name="error_cannot_read_file">Cannot read file</string>
     <string name="error_cannot_write_file">Cannot write destination file</string>
     <string name="status_saved_event">Saved \"%1$s\"</string>
+    <string name="status_saved_events_count">Saved %1$d events: \"%2$s\"</string>
     <string name="status_removed_event">Removed \"%1$s\"</string>
+    <string name="status_removed_events_count">Removed %1$d events: \"%2$s\"</string>
     <string name="status_event_deleted">Event deleted</string>
     <string name="status_occurrence_cancelled">Occurrence cancelled</string>
     <string name="status_occurrence_updated">Occurrence updated</string>

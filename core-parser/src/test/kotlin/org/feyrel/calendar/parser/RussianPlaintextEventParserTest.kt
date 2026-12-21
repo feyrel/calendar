@@ -423,4 +423,59 @@ class RussianPlaintextEventParserTest {
         val coffee = parser.parse("Чёрный кофе завтра 09:00", ruCtx)
         assertEquals("Чёрный кофе", coffee.title)
     }
+
+    @Test
+    fun `parses Russian date ranges, recurrence bounds, timed spans, and multi-date lists`() {
+        val dailyRange = parser.parse("Встреча ежедневно в 17 21.12-24.12", ruCtx)
+        assertTrue(dailyRange.canSave)
+        assertEquals("Встреча", dailyRange.title)
+        assertEquals(LocalDate.of(2026, 12, 21), dailyRange.startDate)
+        assertEquals(LocalTime.of(17, 0), dailyRange.startTime)
+        assertEquals(RecurrenceFrequency.DAILY, dailyRange.recurrenceRule?.frequency)
+        assertEquals("2026-12-24", dailyRange.recurrenceRule?.untilDateIso)
+
+        val sPo = parser.parse("Отпуск с 21.12 по 24.12", ruCtx)
+        assertTrue(sPo.canSave)
+        assertEquals("Отпуск", sPo.title)
+        assertTrue(sPo.allDay)
+        assertEquals(LocalDate.of(2026, 12, 21), sPo.startDate)
+        assertEquals(LocalDate.of(2026, 12, 24), sPo.endDateInclusive)
+
+        val weekdaySpan = parser.parse("Отпуск с пн по пт", ruCtx)
+        assertTrue(weekdaySpan.canSave)
+        assertEquals("Отпуск", weekdaySpan.title)
+        assertTrue(weekdaySpan.allDay)
+        assertNull(weekdaySpan.recurrenceRule)
+        assertEquals(LocalDate.of(2026, 12, 7), weekdaySpan.startDate)
+        assertEquals(LocalDate.of(2026, 12, 11), weekdaySpan.endDateInclusive)
+
+        val workWeekdays = parser.parse("Работа 09:00-17:00 пн-пт", ruCtx)
+        assertTrue(workWeekdays.canSave)
+        assertEquals("Работа", workWeekdays.title)
+        assertEquals(RecurrenceFrequency.DAILY, workWeekdays.recurrenceRule?.frequency)
+        assertEquals("2026-12-11", workWeekdays.recurrenceRule?.untilDateIso)
+
+        val monthRange = parser.parse("Поездка 21-24 декабря", ruCtx)
+        assertTrue(monthRange.canSave)
+        assertEquals("Поездка", monthRange.title)
+        assertEquals(LocalDate.of(2026, 12, 21), monthRange.startDate)
+        assertEquals(LocalDate.of(2026, 12, 24), monthRange.endDateInclusive)
+
+        val train = parser.parse("Поезд с 21.12 22:30 до 22.12 07:15", ruCtx)
+        assertTrue(train.canSave)
+        assertEquals("Поезд", train.title)
+        assertNull(train.recurrenceRule)
+        assertEquals(LocalDate.of(2026, 12, 21), train.startDate)
+        assertEquals(LocalDate.of(2026, 12, 22), train.endDateInclusive)
+        assertEquals(LocalTime.of(22, 30), train.startTime)
+        assertEquals(LocalTime.of(7, 15), train.endTime)
+
+        val batch = parser.parse("Урок 21.12, 23.12 и 25.12 в 17", ruCtx)
+        assertTrue(batch.canSave)
+        assertEquals("Урок", batch.title)
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23), LocalDate.of(2026, 12, 25)),
+            batch.allDates,
+        )
+    }
 }

@@ -82,6 +82,7 @@ import org.feyrel.calendar.parser.SpanKind
 import org.feyrel.calendar.parser.TokenSpan
 import org.feyrel.calendar.rememberActiveLocale
 import org.feyrel.calendar.ui.capitalizeFirst
+import org.feyrel.calendar.ui.formatTime
 import org.feyrel.calendar.ui.formatTimeRange
 import org.feyrel.calendar.ui.localizedLabel
 import org.feyrel.calendar.ui.localizedSummary
@@ -450,6 +451,7 @@ fun QuickCreateContent(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { onOpenInForm(result) },
+                    enabled = result.additionalDates.isEmpty(),
                     modifier = Modifier.height(48.dp),
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null)
@@ -463,7 +465,12 @@ fun QuickCreateContent(
                         .height(48.dp)
                         .semantics { contentDescription = saveCd },
                 ) {
-                    Text(stringResource(R.string.action_save))
+                    val saveLabel = if (result.additionalDates.isNotEmpty()) {
+                        stringResource(R.string.action_save_count, result.allDates.size)
+                    } else {
+                        stringResource(R.string.action_save)
+                    }
+                    Text(saveLabel)
                 }
             }
         }
@@ -564,6 +571,7 @@ private fun LivePreviewCard(result: ParseResult, use24HourTime: Boolean) {
     val context = LocalContext.current
     val locale = rememberActiveLocale()
     val previewDateFmt = remember(locale) { DateTimeFormatter.ofPattern("EEE, d MMM yyyy", locale) }
+    val shortDateFmt = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
     val previewSurface = MaterialTheme.colorScheme.surfaceVariant
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -585,7 +593,25 @@ private fun LivePreviewCard(result: ParseResult, use24HourTime: Boolean) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (result.startDate != null) {
+                val isMultiDayTimedSpan = !result.allDay &&
+                    result.startDate != null &&
+                    result.endDateInclusive != null &&
+                    result.endDateInclusive != result.startDate &&
+                    result.startTime != null &&
+                    result.endTime != null
+
+                if (result.additionalDates.isNotEmpty()) {
+                    val allDates = result.allDates
+                    val shown = allDates.take(3).joinToString(", ") { it.format(shortDateFmt) }
+                    val multiLabel = if (allDates.size > 3) {
+                        stringResource(R.string.quick_add_multi_dates_more, shown, allDates.size - 3)
+                    } else shown
+                    PreviewChip(text = multiLabel, accent = TokenColors.Date)
+                } else if (isMultiDayTimedSpan) {
+                    val startLabel = "${result.startDate!!.format(previewDateFmt).capitalizeFirst(locale)} ${formatTime(result.startTime!!, use24HourTime, locale)}"
+                    val endLabel = "${result.endDateInclusive!!.format(previewDateFmt).capitalizeFirst(locale)} ${formatTime(result.endTime!!, use24HourTime, locale)}"
+                    PreviewChip(text = "$startLabel – $endLabel", accent = TokenColors.Date)
+                } else if (result.startDate != null) {
                     val dateLabel = if (result.endDateInclusive != null && result.endDateInclusive != result.startDate) {
                         "${result.startDate!!.format(previewDateFmt).capitalizeFirst(locale)} – ${result.endDateInclusive!!.format(previewDateFmt).capitalizeFirst(locale)}"
                     } else {
@@ -597,7 +623,7 @@ private fun LivePreviewCard(result: ParseResult, use24HourTime: Boolean) {
 
                 if (result.allDay) {
                     PreviewChip(text = stringResource(R.string.label_all_day), accent = TokenColors.Time)
-                } else if (result.startTime != null && result.endTime != null) {
+                } else if (!isMultiDayTimedSpan && result.startTime != null && result.endTime != null) {
                     val baseTime = formatTimeRange(result.startTime!!, result.endTime!!, use24HourTime, locale = locale)
                     // The default is whatever the parser applied, so the label cannot drift from it.
                     val timeStr = if (result.usedDefaultDuration) {

@@ -166,7 +166,7 @@ class CalendarManagementTest {
     }
 
     @Test
-    fun newPersonalCalendarSuggestsGreyAndOffersCustomColor() {
+    fun newGeneralCalendarSuggestsGreyAndOffersCustomColor() {
         var createdColor: Long? = null
         var createdDuration: Int? = null
         composeRule.setContent {
@@ -182,7 +182,7 @@ class CalendarManagementTest {
         }
 
         composeRule.onNodeWithContentDescription("Add calendar").performClick()
-        composeRule.onNodeWithContentDescription("New calendar name input").performTextReplacement("Personal")
+        composeRule.onNodeWithContentDescription("New calendar name input").performTextReplacement("General")
         composeRule.onNodeWithContentDescription("Calendar color Grey, selected").assertIsSelected()
         composeRule.onNodeWithContentDescription("Custom calendar color")
             .assertIsDisplayed()
@@ -238,14 +238,14 @@ class CalendarManagementTest {
     }
 
     @Test
-    fun freshInstall_seedsGreyPersonal_andRespectsUserRenames() = runBlocking {
+    fun freshInstall_seedsGreyGeneral_andRespectsUserRenames() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("feyrel_calendar_settings", Context.MODE_PRIVATE).edit().clear().commit()
         val db = Room.inMemoryDatabaseBuilder(context, CalendarDatabase::class.java).allowMainThreadQueries().build()
         try {
             val repo = CalendarRepository(db.calendarDao(), AppSettingsStore(context), ReminderScheduler(context))
             val seeded = repo.ensureDefaultCalendar()
-            assertEquals("Personal", seeded.name)
+            assertEquals("General", seeded.name)
             assertEquals(0xFF9CA3AFL, seeded.colorArgb)
             assertTrue(seeded.isDefault)
 
@@ -265,12 +265,12 @@ class CalendarManagementTest {
         context.getSharedPreferences("feyrel_calendar_settings", Context.MODE_PRIVATE).edit().clear().commit()
         val db = Room.inMemoryDatabaseBuilder(context, CalendarDatabase::class.java).allowMainThreadQueries().build()
         try {
-            // Untouched legacy seed (createdAt == updatedAt)
+            // Untouched grey Personal seed (createdAt == updatedAt)
             db.calendarDao().upsertCalendar(
                 CalendarRow(
                     id = CalendarRepository.DEFAULT_CALENDAR_ID,
-                    name = "General",
-                    colorArgb = 0xFF7AA2F7L,
+                    name = "Personal",
+                    colorArgb = 0xFF9CA3AFL,
                     visible = true,
                     isDefault = true,
                     createdAtUtc = 1000L,
@@ -284,11 +284,39 @@ class CalendarManagementTest {
             val repo = CalendarRepository(db.calendarDao(), AppSettingsStore(context), ReminderScheduler(context))
             val migrated = repo.ensureDefaultCalendar()
             assertEquals(CalendarRepository.DEFAULT_CALENDAR_ID, migrated.id)
-            assertEquals("Personal", migrated.name)
+            assertEquals("General", migrated.name)
             assertEquals(0xFF9CA3AFL, migrated.colorArgb)
             assertEquals(migrated, repo.ensureDefaultCalendar())
         } finally {
             db.close()
+        }
+
+        // Untouched legacy blue Personal seed (createdAt == updatedAt)
+        context.getSharedPreferences("feyrel_calendar_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        val dbLegacy = Room.inMemoryDatabaseBuilder(context, CalendarDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            dbLegacy.calendarDao().upsertCalendar(
+                CalendarRow(
+                    id = CalendarRepository.LEGACY_DEFAULT_CALENDAR_ID,
+                    name = "Personal",
+                    colorArgb = 0xFF7AA2F7L,
+                    visible = true,
+                    isDefault = true,
+                    createdAtUtc = 1000L,
+                    updatedAtUtc = 1000L,
+                    deleted = false,
+                    deletedAtUtc = null,
+                    vectorClockJson = "{}",
+                    dirty = false,
+                )
+            )
+            val repoLegacy = CalendarRepository(dbLegacy.calendarDao(), AppSettingsStore(context), ReminderScheduler(context))
+            val migratedLegacy = repoLegacy.ensureDefaultCalendar()
+            assertEquals(CalendarRepository.LEGACY_DEFAULT_CALENDAR_ID, migratedLegacy.id)
+            assertEquals("General", migratedLegacy.name)
+            assertEquals(0xFF9CA3AFL, migratedLegacy.colorArgb)
+        } finally {
+            dbLegacy.close()
         }
 
         // Now verify a user-customized Personal (updatedAt > createdAt) is NOT overwritten

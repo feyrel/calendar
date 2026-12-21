@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+### Added
+- Settings → Data & Privacy now lets you export each calendar separately to its own `.ics` file in addition to exporting all calendars at once, and disables `.ics` export for empty calendars.
+- Quick Add now supports date ranges with recurrence or times (automatically creating a daily series bounded by the range when a time is given, e.g., `Meeting daily at 17 21.12-24.12` or `Work 09:00-17:00 21.12-24.12`).
+- Quick Add now recognizes natural date ranges (`from 21.12 to 24.12`, `с 21.12 по 24.12`, `21-24 Dec`, `Mon-Fri`, `пн-пт`), continuous multi-day timed spans (`Flight 21.12 22:00 - 22.12 06:00`), and multi-date lists (`Dentist 21.12, 23.12, 27.12 15:00`) that create separate events with batch undo.
+
+### Changed
+- Renamed the default calendar from `Personal` to `General` (existing untouched default calendars migrate automatically while preserving custom names).
+- Shortened status snackbar durations (2 seconds for confirmations like `Event deleted`, 3.5 seconds when `Undo` is shown).
+
 ## [0.1.0] - 2026-12-21
 
 ### Added
@@ -15,5 +26,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Customizable themes, color palettes, interface scaling, and launcher icon presets.
 - Offline-first local storage with end-to-end encrypted sync (Dropbox, Nextcloud, WebDAV), encrypted `.fcb` backups, and `.ics` import/export.
 
-[Unreleased]: https://github.com/feyrel/calendar/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/feyrel/calendar/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/feyrel/calendar/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/feyrel/calendar/releases/tag/v0.1.0

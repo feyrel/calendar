@@ -70,6 +70,20 @@ enum class CalendarViewMode(val label: String, @StringRes val labelRes: Int) {
 
 private const val RECENT_LOCATION_COUNT = 4
 private const val SEARCH_DEBOUNCE_MS = 150L
+private const val DEFAULT_ICS_EXPORT_FILE_NAME = "feyrel-calendar-export.ics"
+
+internal fun icsExportFileName(calendarName: String? = null): String {
+    val slug = calendarName
+        ?.trim()
+        ?.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]+"""), "-")
+        ?.replace(Regex("""\s+"""), "-")
+        ?.replace(Regex("""-+"""), "-")
+        ?.trim('-', '.')
+        ?.take(64)
+        ?.trim('-', '.')
+        .orEmpty()
+    return if (slug.isEmpty()) DEFAULT_ICS_EXPORT_FILE_NAME else "feyrel-calendar-$slug.ics"
+}
 
 internal class CalendarStatusMessage(
     val text: String,
@@ -103,6 +117,17 @@ class CalendarViewModel(
     private fun currentClock(): Clock = clock ?: Clock.system(currentZone())
 
     private var pendingEncryptedBackupPassphrase: CharArray? = null
+    private var pendingIcsExportCalendar: CalendarAccount? = null
+
+    fun stageIcsExportCalendar(calendar: CalendarAccount?) {
+        pendingIcsExportCalendar = calendar
+    }
+
+    private fun consumeIcsExportCalendar(): CalendarAccount? {
+        val staged = pendingIcsExportCalendar
+        pendingIcsExportCalendar = null
+        return staged
+    }
 
     fun stageEncryptedBackupPassphrase(passphrase: String) {
         clearPendingEncryptedBackupPassphrase()
@@ -123,6 +148,7 @@ class CalendarViewModel(
     override fun onCleared() {
         nextcloudPollJob?.cancel()
         clearPendingEncryptedBackupPassphrase()
+        pendingIcsExportCalendar = null
         super.onCleared()
     }
 
@@ -132,6 +158,9 @@ class CalendarViewModel(
 
     val calendars: StateFlow<List<CalendarAccount>> = repository.activeCalendars
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val calendarEventCounts: StateFlow<Map<String, Int>> = repository.activeEventCountsByCalendar
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val unresolvedConflicts: StateFlow<List<SyncConflict>> = repository.unresolvedConflicts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -286,27 +315,38 @@ class CalendarViewModel(
         if (!result.canSave) return
         viewModelScope.launch {
             val defaultCal = repository.ensureDefaultCalendar()
-            val defaultReminder = settings.value.defaultReminderMinutes
-            var event = result.toCalendarEvent(fallbackCalendarId = defaultCal.id)
-            if (event.reminders.isEmpty() && defaultReminder > 0 && !event.allDay) {
-                // Only add default reminder if user didn't explicitly set one? Actually keep parser output exact!
-                // Leaving explicit reminders from parser preserves WYSIWYG preview.
+            val events = result.toCalendarEvents(fallbackCalendarId = defaultCal.id)
+            val savedList = events.map { repository.saveEvent(it) }
+            val first = savedList.first()
+            _selectedDate.value = LocalDate.parse(first.startDateIso)
+            _statusMessage.value = if (savedList.size == 1) {
+                CalendarStatusMessage(
+                    text = "Saved \"${first.title}\"",
+                    undo = { undoQuickSave(savedList) },
+                ) { it.getString(R.string.status_saved_event, first.title) }
+            } else {
+                CalendarStatusMessage(
+                    text = "Saved ${savedList.size} events: \"${first.title}\"",
+                    undo = { undoQuickSave(savedList) },
+                ) { it.getString(R.string.status_saved_events_count, savedList.size, first.title) }
             }
-            val saved = repository.saveEvent(event)
-            _selectedDate.value = LocalDate.parse(saved.startDateIso)
-            _statusMessage.value = CalendarStatusMessage(
-                text = "Saved \"${saved.title}\"",
-                undo = { undoQuickSave(saved) },
-            ) { it.getString(R.string.status_saved_event, saved.title) }
             onSaved()
         }
     }
 
-    private fun undoQuickSave(event: CalendarEvent) {
+    private fun undoQuickSave(events: List<CalendarEvent>) {
+        if (events.isEmpty()) return
         viewModelScope.launch {
-            repository.deleteEventSeries(event.id)
-            postLocalizedStatus("Removed \"${event.title}\"") {
-                it.getString(R.string.status_removed_event, event.title)
+            events.forEach { repository.deleteEventSeries(it.id) }
+            val first = events.first()
+            if (events.size == 1) {
+                postLocalizedStatus("Removed \"${first.title}\"") {
+                    it.getString(R.string.status_removed_event, first.title)
+                }
+            } else {
+                postLocalizedStatus("Removed ${events.size} events: \"${first.title}\"") {
+                    it.getString(R.string.status_removed_events_count, events.size, first.title)
+                }
             }
         }
     }
@@ -465,6 +505,8 @@ class CalendarViewModel(
     }
 
     suspend fun exportIcs(): String = repository.exportAllToIcs()
+
+    suspend fun exportCalendarIcs(calendarId: String): String = repository.exportCalendarToIcs(calendarId)
 
     fun importIcs(content: String) {
         viewModelScope.launch {
@@ -735,17 +777,29 @@ class CalendarViewModel(
         }
     }
 
-    fun exportIcsToUri(context: Context, uri: Uri) {
+    fun exportIcsToUri(context: Context, uri: Uri?) {
+        val targetCalendar = consumeIcsExportCalendar()
+        if (uri == null) return
         val appContext = context.applicationContext
         viewModelScope.launch {
             try {
-                val ics = exportIcs()
+                val ics = if (targetCalendar != null) {
+                    exportCalendarIcs(targetCalendar.id)
+                } else {
+                    exportIcs()
+                }
                 withContext(Dispatchers.IO) {
                     appContext.contentResolver.openOutputStream(uri)?.use {
                         it.write(ics.toByteArray(Charsets.UTF_8))
                     } ?: error(appContext.getString(R.string.error_cannot_write_file))
                 }
-                postLocalizedStatus("Exported ICS") { it.getString(R.string.status_exported_ics) }
+                if (targetCalendar != null) {
+                    postLocalizedStatus("Exported \"${targetCalendar.name}\" to ICS") {
+                        it.getString(R.string.status_exported_calendar_ics, targetCalendar.name)
+                    }
+                } else {
+                    postLocalizedStatus("Exported ICS") { it.getString(R.string.status_exported_ics) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

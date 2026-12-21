@@ -72,6 +72,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,6 +80,7 @@ import org.feyrel.calendar.model.CalendarEvent
 import org.feyrel.calendar.reminders.ReminderDeliveryStatus
 import org.feyrel.calendar.ui.CalendarViewMode
 import org.feyrel.calendar.ui.CalendarViewModel
+import org.feyrel.calendar.ui.icsExportFileName
 import org.feyrel.calendar.ui.icons.Close
 import org.feyrel.calendar.ui.icons.Icons
 import org.feyrel.calendar.ui.icons.Notifications
@@ -272,11 +274,20 @@ fun CalendarAppRoot(
 
     LaunchedEffect(statusMessage) {
         val message = statusMessage ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = message.resolve(context),
-            actionLabel = if (message.undo != null) context.getString(R.string.action_undo) else null,
-            duration = if (message.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
+        val timeoutMs = if (message.undo != null) SNACKBAR_UNDO_DURATION_MS else SNACKBAR_SHORT_DURATION_MS
+        val dismissJob = launch {
+            delay(timeoutMs)
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+        val result = try {
+            snackbarHostState.showSnackbar(
+                message = message.resolve(context),
+                actionLabel = if (message.undo != null) context.getString(R.string.action_undo) else null,
+                duration = SnackbarDuration.Indefinite,
+            )
+        } finally {
+            dismissJob.cancel()
+        }
         vm.clearStatusMessage(message)
         if (result == SnackbarResult.ActionPerformed) message.undo?.invoke()
     }
@@ -285,7 +296,7 @@ fun CalendarAppRoot(
     val exportIcsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/calendar")
     ) { uri ->
-        if (uri != null) vm.exportIcsToUri(context, uri)
+        vm.exportIcsToUri(context, uri)
     }
 
     val importIcsLauncher = rememberLauncherForActivityResult(
@@ -639,7 +650,12 @@ fun CalendarAppRoot(
                     exportEncryptedBackupLauncher.launch("feyrel-calendar-backup.fcb")
                 },
                 onExportIcsConfirmed = {
-                    exportIcsLauncher.launch("feyrel-calendar-export.ics")
+                    vm.stageIcsExportCalendar(null)
+                    exportIcsLauncher.launch(icsExportFileName())
+                },
+                onExportCalendarIcsConfirmed = { calendar ->
+                    vm.stageIcsExportCalendar(calendar)
+                    exportIcsLauncher.launch(icsExportFileName(calendar.name))
                 },
                 onImportIcs = {
                     importIcsLauncher.launch(arrayOf("text/calendar", "text/plain", "*/*"))
@@ -648,6 +664,7 @@ fun CalendarAppRoot(
                     restoreBackupLauncher.launch(arrayOf("application/octet-stream", "application/json", "*/*"))
                 },
                 calendars = calendars,
+                calendarEventCounts = vm.calendarEventCounts.collectAsStateWithLifecycle().value,
                 onUpdateCalendar = { vm.updateCalendar(it) },
                 snackbarHost = { MinimalSnackbarHost(snackbarHostState) },
             ) {
@@ -764,6 +781,9 @@ internal fun ReminderNotificationsBanner(
         }
     }
 }
+
+private const val SNACKBAR_SHORT_DURATION_MS = 2_000L
+private const val SNACKBAR_UNDO_DURATION_MS = 3_500L
 
 @Composable
 private fun MinimalSnackbarHost(hostState: SnackbarHostState) {

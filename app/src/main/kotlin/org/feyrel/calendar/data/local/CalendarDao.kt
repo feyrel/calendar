@@ -6,6 +6,11 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class CalendarEventCountRow(
+    val calendarId: String,
+    val count: Int,
+)
+
 @Dao
 interface CalendarDao {
 
@@ -35,6 +40,9 @@ interface CalendarDao {
 
     @Query("SELECT * FROM events WHERE deleted = 0 ORDER BY startEpochMillis ASC")
     fun observeActiveEvents(): Flow<List<EventRow>>
+
+    @Query("SELECT calendarId, COUNT(*) AS count FROM events WHERE deleted = 0 GROUP BY calendarId")
+    fun observeActiveEventCountsByCalendar(): Flow<List<CalendarEventCountRow>>
 
     // The agenda also needs one visible event past its lookahead to distinguish an empty
     // calendar from an event beyond the horizon. Grid and timeline pages skip that lookup.

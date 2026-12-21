@@ -730,16 +730,25 @@ class PlaintextEventParserTest {
     }
 
     @Test
-    fun `a multi-day date range cannot be combined with a time`() {
-        for (input in listOf(
-            "Conference 10.07-12.07 09:00",
-            "Conference 10.07-12.07 09:00-17:00",
-        )) {
-            val result = parser.parse(input, ctx)
-            assertFalse(input, result.canSave)
-            assertTrue(input, result.hasErrors)
-            assertEquals(input, "Conference", result.title)
-        }
+    fun `a multi-day date range with a time defaults to a daily series`() {
+        val singleTime = parser.parse("Conference 10.07-12.07 09:00", ctx)
+        assertTrue(singleTime.canSave)
+        assertEquals("Conference", singleTime.title)
+        assertEquals(LocalDate.of(2027, 7, 10), singleTime.startDate)
+        assertEquals(LocalDate.of(2027, 7, 10), singleTime.endDateInclusive)
+        assertEquals(LocalTime.of(9, 0), singleTime.startTime)
+        assertEquals(LocalTime.of(10, 0), singleTime.endTime)
+        assertEquals(RecurrenceFrequency.DAILY, singleTime.recurrenceRule?.frequency)
+        assertEquals("2027-07-12", singleTime.recurrenceRule?.untilDateIso)
+        assertTrue(singleTime.diagnostics.any { it.severity == DiagnosticSeverity.INFO })
+
+        val timeRange = parser.parse("Conference 10.07-12.07 09:00-17:00", ctx)
+        assertTrue(timeRange.canSave)
+        assertEquals("Conference", timeRange.title)
+        assertEquals(480, timeRange.durationMinutes)
+        assertEquals(RecurrenceFrequency.DAILY, timeRange.recurrenceRule?.frequency)
+        assertEquals("2027-07-12", timeRange.recurrenceRule?.untilDateIso)
+
         // A bare hour is ambiguous on its own and blocks the same way.
         assertTrue(parser.parse("Conference 10.07 - 12.07 at 9", ctx).hasAmbiguities)
 
@@ -748,14 +757,21 @@ class PlaintextEventParserTest {
             preselectedStartTime = LocalTime.of(14, 15),
             preselectedDurationMinutes = 45,
         )
-        assertTrue(parser.parse("Conference 10.07-12.07", slot).hasErrors)
+        val withSlot = parser.parse("Conference 10.07-12.07", slot)
+        assertTrue(withSlot.canSave)
+        assertEquals(RecurrenceFrequency.DAILY, withSlot.recurrenceRule?.frequency)
+        assertEquals("2027-07-12", withSlot.recurrenceRule?.untilDateIso)
+        assertEquals(LocalTime.of(14, 15), withSlot.startTime)
+        assertEquals(45, withSlot.durationMinutes)
 
         // An all-day range and a single date with a time are unaffected.
         val allDay = parser.parse("Conference 10.07-12.07", ctx)
         assertTrue(allDay.canSave)
+        assertNull(allDay.recurrenceRule)
         assertEquals(LocalDate.of(2027, 7, 12), allDay.toCalendarEvent("cal-personal").let { LocalDate.parse(it.endDateIso) })
         val timed = parser.parse("Conference 10.07 09:00-17:00", ctx)
         assertTrue(timed.canSave)
+        assertNull(timed.recurrenceRule)
         assertEquals(480, timed.toCalendarEvent("cal-personal").durationMinutes)
     }
 
@@ -1303,5 +1319,138 @@ class PlaintextEventParserTest {
         }
         assertFalse(parser.parse("Shift 29.03.2026 01:30-02:30", local).canSave)
         assertEquals(LocalTime.of(4, 30), parser.parse("Shift 29.03.2026 01:30 for 2h", local).endTime)
+    }
+
+    @Test
+    fun `recurrence combined with a date range bounds the series`() {
+        val daily = parser.parse("Meeting daily at 17 21.12-24.12", ctx)
+        assertTrue(daily.canSave)
+        assertEquals("Meeting", daily.title)
+        assertEquals(LocalDate.of(2026, 12, 21), daily.startDate)
+        assertEquals(LocalDate.of(2026, 12, 21), daily.endDateInclusive)
+        assertEquals(LocalTime.of(17, 0), daily.startTime)
+        assertEquals(LocalTime.of(18, 0), daily.endTime)
+        assertEquals(RecurrenceFrequency.DAILY, daily.recurrenceRule?.frequency)
+        assertEquals("2026-12-24", daily.recurrenceRule?.untilDateIso)
+
+        val weekly = parser.parse("Standup every mon wed at 10 01.09-30.09", ctx)
+        assertTrue(weekly.canSave)
+        assertEquals("Standup", weekly.title)
+        assertEquals(RecurrenceFrequency.WEEKLY, weekly.recurrenceRule?.frequency)
+        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), weekly.recurrenceRule?.dayOfWeeks())
+        assertEquals(LocalDate.of(2027, 9, 1), weekly.startDate)
+        assertEquals("2027-09-30", weekly.recurrenceRule?.untilDateIso)
+
+        val conflict = parser.parse("Meeting daily at 17 21.12-24.12 x4", ctx)
+        assertFalse(conflict.canSave)
+        assertTrue(conflict.hasAmbiguities)
+
+        // All-day yearly with a 4-day range stays an annual 4-day all-day event.
+        val annual = parser.parse("Conference yearly 21.12-24.12", ctx)
+        assertTrue(annual.canSave)
+        assertTrue(annual.allDay)
+        assertEquals(RecurrenceFrequency.YEARLY, annual.recurrenceRule?.frequency)
+        assertNull(annual.recurrenceRule?.untilDateIso)
+        assertEquals(LocalDate.of(2026, 12, 21), annual.startDate)
+        assertEquals(LocalDate.of(2026, 12, 24), annual.endDateInclusive)
+    }
+
+    @Test
+    fun `parses natural date range syntaxes including prepositions, month ranges, and weekdays`() {
+        val fromTo = parser.parse("Workshop from 21.12 to 24.12 10:00", ctx)
+        assertTrue(fromTo.canSave)
+        assertEquals("Workshop", fromTo.title)
+        assertEquals(LocalDate.of(2026, 12, 21), fromTo.startDate)
+        assertEquals("2026-12-24", fromTo.recurrenceRule?.untilDateIso)
+        assertEquals(RecurrenceFrequency.DAILY, fromTo.recurrenceRule?.frequency)
+
+        val dayMonthRange = parser.parse("Retreat 21-24 Dec", ctx)
+        assertTrue(dayMonthRange.canSave)
+        assertEquals("Retreat", dayMonthRange.title)
+        assertTrue(dayMonthRange.allDay)
+        assertEquals(LocalDate.of(2026, 12, 21), dayMonthRange.startDate)
+        assertEquals(LocalDate.of(2026, 12, 24), dayMonthRange.endDateInclusive)
+
+        val monthDayRange = parser.parse("Retreat Dec 21-24 2027", ctx)
+        assertTrue(monthDayRange.canSave)
+        assertEquals(LocalDate.of(2027, 12, 21), monthDayRange.startDate)
+        assertEquals(LocalDate.of(2027, 12, 24), monthDayRange.endDateInclusive)
+
+        val spacedDates = parser.parse("Trip 21 Dec - 24 Dec", ctx)
+        assertTrue(spacedDates.canSave)
+        assertEquals(LocalDate.of(2026, 12, 21), spacedDates.startDate)
+        assertEquals(LocalDate.of(2026, 12, 24), spacedDates.endDateInclusive)
+
+        val weekdayRange = parser.parse("Work Mon-Fri 09:00-17:00", ctx)
+        assertTrue(weekdayRange.canSave)
+        assertEquals("Work", weekdayRange.title)
+        assertEquals(LocalDate.of(2026, 12, 7), weekdayRange.startDate)
+        assertEquals("2026-12-11", weekdayRange.recurrenceRule?.untilDateIso)
+        assertEquals(RecurrenceFrequency.DAILY, weekdayRange.recurrenceRule?.frequency)
+
+        val everyWeekdayRange = parser.parse("Standup every mon-fri 09:30", ctx)
+        assertTrue(everyWeekdayRange.canSave)
+        assertEquals("Standup", everyWeekdayRange.title)
+        assertEquals(RecurrenceFrequency.WEEKLY, everyWeekdayRange.recurrenceRule?.frequency)
+        assertEquals(
+            setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY),
+            everyWeekdayRange.recurrenceRule?.dayOfWeeks(),
+        )
+    }
+
+    @Test
+    fun `parses continuous multi-day timed spans`() {
+        val flight = parser.parse("Flight 21.12 22:00 - 22.12 06:00", ctx)
+        assertTrue(flight.canSave)
+        assertEquals("Flight", flight.title)
+        assertFalse(flight.allDay)
+        assertNull(flight.recurrenceRule)
+        assertEquals(LocalDate.of(2026, 12, 21), flight.startDate)
+        assertEquals(LocalDate.of(2026, 12, 22), flight.endDateInclusive)
+        assertEquals(LocalTime.of(22, 0), flight.startTime)
+        assertEquals(LocalTime.of(6, 0), flight.endTime)
+        assertEquals(480, flight.durationMinutes)
+        val event = flight.toCalendarEvent("cal-personal")
+        assertEquals("2026-12-21", event.startDateIso)
+        assertEquals("2026-12-22", event.endDateIso)
+        assertEquals(480, event.durationMinutes)
+
+        val hotel = parser.parse("Hotel from 21.12 14:00 to 24.12 12:00", ctx)
+        assertTrue(hotel.canSave)
+        assertEquals("Hotel", hotel.title)
+        assertNull(hotel.recurrenceRule)
+        assertEquals(LocalDate.of(2026, 12, 21), hotel.startDate)
+        assertEquals(LocalDate.of(2026, 12, 24), hotel.endDateInclusive)
+        assertEquals(70 * 60, hotel.durationMinutes)
+
+        val reversed = parser.parse("Flight 22.12 22:00 - 21.12 06:00", ctx)
+        assertFalse(reversed.canSave)
+        assertTrue(reversed.hasErrors)
+    }
+
+    @Test
+    fun `parses comma and conjunction multi-date lists into batch events`() {
+        val list = parser.parse("Dentist 21.12, 23.12, 27.12 15:00", ctx)
+        assertTrue(list.canSave)
+        assertEquals("Dentist", list.title)
+        assertNull(list.recurrenceRule)
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23), LocalDate.of(2026, 12, 27)),
+            list.allDates,
+        )
+        val events = list.toCalendarEvents("cal-personal")
+        assertEquals(3, events.size)
+        assertEquals(listOf("2026-12-21", "2026-12-23", "2026-12-27"), events.map { it.startDateIso })
+        assertEquals(3, events.map { it.id }.distinct().size)
+
+        val withAnd = parser.parse("Call 21.12 and 28.12 at 17", ctx)
+        assertTrue(withAnd.canSave)
+        assertEquals("Call", withAnd.title)
+        assertEquals(listOf(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 28)), withAnd.allDates)
+
+        // Unconnected multiple dates remain ambiguous to catch typos.
+        val unconnected = parser.parse("Meeting tomorrow friday 15:00", ctx)
+        assertFalse(unconnected.canSave)
+        assertTrue(unconnected.hasAmbiguities)
     }
 }
