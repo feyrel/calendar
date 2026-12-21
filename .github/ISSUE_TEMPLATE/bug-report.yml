@@ -1,0 +1,50 @@
+name: Report a bug
+description: Tell us what went wrong in Feyrel Calendar and how to reproduce it.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Russian are both welcome.
+
+        **Issues are public.** Use fictional events and hide personal details in screenshots.
+        Never share passwords, encryption keys, server addresses or calendar files.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Tell us what happened and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: |
+        If it only happened once, tell us what you were doing just before it happened.
+        For Quick Add, include a sample input and the selected date. For sync, name the provider.
+      placeholder: |
+        1. Open Week view.
+        2. Tap a free 30-minute slot.
+        3. Type "Walk" and tap Save.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Feyrel Calendar version
+      description: Look in Settings → About, or enter "unknown" if the app won't open.
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      placeholder: Android 15
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone or tablet model
+      placeholder: Pixel 8

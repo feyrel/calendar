@@ -1,0 +1,34 @@
+# Build outputs
+build/
+*/build/
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Local IDE / Gradle config
+.idea/
+*.iml
+local.properties
+.kotlin/
+captures/
+.navigation/
+.cxx/
+
+# Signing keys & secrets (never commit)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+.env
+.env.*
+
+# OS / temporary artifacts
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+/dist/

@@ -1,0 +1,23 @@
+name: Suggest a feature
+description: Propose a new feature or an improvement to Feyrel Calendar.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Russian are both welcome.
+
+        **Issues are public.** Use fictional events and hide personal details in screenshots.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to do?
+      description: Describe a situation where this would help and what gets in your way today.
+      placeholder: I work rotating shifts and want to see which weekends I'm free at a glance.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: How could Feyrel Calendar help?
+      description: Share an idea, example or sketch if you have one.

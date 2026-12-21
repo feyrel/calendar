@@ -1,0 +1,65 @@
+name: Android checks
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'NOTICE'
+      - 'LICENSE'
+      - 'licenses/**'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'NOTICE'
+      - 'LICENSE'
+      - 'licenses/**'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build containers
+        run: HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose build builder webdav-test
+      - name: Start WebDAV fixture
+        run: |
+          docker compose up -d webdav-test
+          curl --retry 10 --retry-all-errors --silent --show-error --retry-delay 1 --fail -u testuser:testpass -X OPTIONS http://127.0.0.1:18080/dav/
+      - name: Test, lint and assemble both variants
+        run: |
+          docker compose run --rm builder ./gradlew --max-workers=2 --no-build-cache \
+            :core-model:test :core-parser:test :core-crypto:test :core-sync:test \
+            :app:testDebugUnitTest :app:testReleaseUnitTest \
+            :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
+      - name: Ensure the WebDAV integration test ran
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          report, = Path('core-sync/build/test-results/test').glob('TEST-*.WebDavIntegrationTest.xml')
+          suite = ET.parse(report).getroot()
+          if int(suite.attrib['tests']) < 1 or int(suite.attrib['skipped']):
+              raise SystemExit('WebDAV integration test did not run')
+          PY
+      - name: Stop test services
+        if: always()
+        run: docker compose down

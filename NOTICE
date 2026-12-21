@@ -1,0 +1,17 @@
+Feyrel Calendar — Upstream Notices and Attribution
+
+This project is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
+See LICENSE for the full license text.
+
+Key Open-Source Dependencies (all GPL-3.0 compatible):
+- Kotlin Standard Library & Coroutines (Apache-2.0)
+- Kotlinx Serialization (Apache-2.0)
+- Jetpack Compose, Material 3, Room, WorkManager, AndroidX Core/Lifecycle (Apache-2.0)
+- OkHttp (Apache-2.0)
+- Bouncy Castle Provider — bcprov-jdk18on (MIT / Bouncy Castle License)
+- JUnit 4 / JUnit 5 & Robolectric / Compose UI Test (EPL / Apache-2.0)
+
+Selected Material icon vector sources in app/src/main/kotlin/org/feyrel/calendar/ui/icons
+are adapted from AndroidX Compose Material Icons Extended 1.7.5, copyright
+2024 The Android Open Source Project. The changes relocate the sources to the
+app package and use internal visibility. See licenses/Apache-2.0.txt.

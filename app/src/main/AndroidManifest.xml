@@ -1,0 +1,2624 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+
+    <application
+        android:name=".CalendarApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.FeyrelCalendar">
+
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                tools:node="remove" />
+        </provider>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Dropbox returns here after the user taps Allow in the browser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="oauth"
+                    android:path="/dropbox"
+                    android:scheme="${oauthScheme}" />
+            </intent-filter>
+        </activity>
+
+        <!-- Launcher icon aliases toggled via AppIconManager in Appearance settings. -->
+
+        <!-- Keep the original default component name so existing launcher shortcuts survive. -->
+        <activity-alias
+            android:name=".LauncherLimeDark"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_lime"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_green"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_teal"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_cyan"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_blue"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_indigo"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_violet"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_pink"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_coral"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_orange"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_amber"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_DEEP_TEAL_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_deep_teal_mono"
+            android:roundIcon="@mipmap/ic_launcher_schedule_deep_teal_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_mint"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_lime"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_mint"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_mint"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_mint"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_mint"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_mint"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_mint"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_lime"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_green"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_teal"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_cyan"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_blue"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_indigo"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_violet"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_pink"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_coral"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_orange"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_amber"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_DEEP_TEAL_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_deep_teal_mono"
+            android:roundIcon="@mipmap/ic_launcher_dots_deep_teal_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_mint"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_mint"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_mint"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_mint"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_mint"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_MINT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_mint"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_mint"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_green"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_teal"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_cyan"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_blue"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_indigo"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_violet"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_pink"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_coral"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_orange"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_amber"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_CHARCOAL_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_charcoal_mono"
+            android:roundIcon="@mipmap/ic_launcher_schedule_charcoal_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_lime"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_green"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_teal"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_cyan"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_blue"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_indigo"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_violet"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_pink"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_coral"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_orange"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_amber"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BLACK_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_black_mono"
+            android:roundIcon="@mipmap/ic_launcher_schedule_black_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_lime"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_green"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_teal"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_cyan"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_blue"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_indigo"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_violet"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_pink"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_coral"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_orange"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_amber"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_SLATE_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_slate_mono"
+            android:roundIcon="@mipmap/ic_launcher_schedule_slate_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_lime"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_green"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_teal"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_cyan"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_blue"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_indigo"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_violet"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_pink"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_coral"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_orange"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_amber"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_FOREST_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_forest_mono"
+            android:roundIcon="@mipmap/ic_launcher_schedule_forest_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_lime"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_green"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_teal"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_cyan"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_blue"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_indigo"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_violet"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_pink"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_coral"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_orange"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_amber"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_BURGUNDY_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_burgundy_mono"
+            android:roundIcon="@mipmap/ic_launcher_schedule_burgundy_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_lime"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_green"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_teal"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_cyan"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_blue"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_indigo"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_violet"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_pink"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_coral"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_orange"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_amber"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_SCHEDULE_LIGHT_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_schedule_light_mono"
+            android:roundIcon="@mipmap/ic_launcher_schedule_light_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_lime"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_green"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_teal"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_cyan"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_blue"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_indigo"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_violet"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_pink"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_coral"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_orange"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_amber"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_CHARCOAL_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_charcoal_mono"
+            android:roundIcon="@mipmap/ic_launcher_dots_charcoal_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_lime"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_green"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_teal"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_cyan"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_blue"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_indigo"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_violet"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_pink"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_coral"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_orange"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_amber"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BLACK_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_black_mono"
+            android:roundIcon="@mipmap/ic_launcher_dots_black_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_lime"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_green"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_teal"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_cyan"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_blue"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_indigo"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_violet"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_pink"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_coral"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_orange"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_amber"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_SLATE_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_slate_mono"
+            android:roundIcon="@mipmap/ic_launcher_dots_slate_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_lime"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_green"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_teal"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_cyan"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_blue"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_indigo"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_violet"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_pink"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_coral"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_orange"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_amber"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_FOREST_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_forest_mono"
+            android:roundIcon="@mipmap/ic_launcher_dots_forest_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_lime"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_green"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_teal"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_cyan"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_blue"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_indigo"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_violet"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_pink"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_coral"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_orange"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_amber"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_BURGUNDY_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_burgundy_mono"
+            android:roundIcon="@mipmap/ic_launcher_dots_burgundy_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_LIME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_lime"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_lime"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_GREEN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_green"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_green"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_TEAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_teal"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_teal"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_CYAN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_cyan"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_cyan"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_blue"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_blue"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_INDIGO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_indigo"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_indigo"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_VIOLET"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_violet"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_violet"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_PINK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_pink"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_pink"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_CORAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_coral"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_coral"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_orange"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_orange"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_AMBER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_amber"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_amber"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Launcher_DOTS_LIGHT_MONO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dots_light_mono"
+            android:roundIcon="@mipmap/ic_launcher_dots_light_mono"
+            android:label="@string/launcher_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
+            android:name=".reminders.BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>

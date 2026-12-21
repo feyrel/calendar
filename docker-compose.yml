@@ -1,0 +1,54 @@
+services:
+  builder:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+    image: feyrel-calendar-builder:latest
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - gradle_cache:/home/builder/.gradle
+      - android_cache:/home/builder/.android
+    environment:
+      GRADLE_USER_HOME: /home/builder/.gradle
+      WEBDAV_TEST_URL: http://webdav-test:8080/dav
+      WEBDAV_TEST_USER: testuser
+      WEBDAV_TEST_PASS: testpass
+    networks:
+      - test-net
+
+  webdav-test:
+    build:
+      context: ./docker/webdav
+      dockerfile: Dockerfile
+    image: feyrel-calendar-webdav-test:latest
+    ports:
+      - "127.0.0.1:18080:8080"
+    networks:
+      - test-net
+
+  emulator:
+    profiles: ["preview"]
+    image: budtmo/docker-android@sha256:a8b95f354a726d62aeae4d50d704186eafaecf2d5fe12cef2c8935f0a98bf6b8
+    devices:
+      - "/dev/kvm:/dev/kvm"
+    ports:
+      - "127.0.0.1:6081:6080"
+      - "127.0.0.1:5557:5555"
+    environment:
+      EMULATOR_DEVICE: "Samsung Galaxy S10"
+      WEB_VNC: "true"
+      EMULATOR_ADDITIONAL_ARGS: "-gpu swiftshader_indirect -no-audio -no-boot-anim"
+    networks:
+      - test-net
+
+volumes:
+  gradle_cache:
+  android_cache:
+
+networks:
+  test-net:
+    driver: bridge
