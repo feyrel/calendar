@@ -84,6 +84,7 @@ import org.feyrel.calendar.rememberActiveLocale
 import org.feyrel.calendar.ui.capitalizeFirst
 import org.feyrel.calendar.ui.formatTime
 import org.feyrel.calendar.ui.formatTimeRange
+import org.feyrel.calendar.ui.localizedDisplayName
 import org.feyrel.calendar.ui.localizedLabel
 import org.feyrel.calendar.ui.localizedSummary
 import org.feyrel.calendar.ui.theme.TokenColors
@@ -265,11 +266,14 @@ fun QuickCreateContent(
     val focusRequester = remember { FocusRequester() }
     val locale = rememberActiveLocale()
 
+    val context = LocalContext.current
     val baseResult = remember(text, preselectedDate, calendars, use24HourTime, locale, parseInput) {
         parseInput(text, preselectedDate)
     }
-    val result = remember(baseResult, manualCalendarId, calendars, manualReminderMinutes) {
-        applyQuickManualOverrides(baseResult, manualCalendarId, calendars, manualReminderMinutes)
+    val result = remember(baseResult, manualCalendarId, calendars, manualReminderMinutes, context) {
+        val overridden = applyQuickManualOverrides(baseResult, manualCalendarId, calendars, manualReminderMinutes)
+        val matched = calendars.find { it.id == overridden.calendarId }
+        if (matched != null) overridden.copy(calendarName = matched.localizedDisplayName(context)) else overridden
     }
 
     fun insertAtCaret(insert: String) {
@@ -376,7 +380,7 @@ fun QuickCreateContent(
                         FilterChip(
                             selected = selected,
                             onClick = { manualCalendarId = cal.id },
-                            label = { Text("#${cal.name}", style = MaterialTheme.typography.labelSmall) },
+                            label = { Text("#${cal.localizedDisplayName(context)}", style = MaterialTheme.typography.labelSmall) },
                         )
                     }
                 }

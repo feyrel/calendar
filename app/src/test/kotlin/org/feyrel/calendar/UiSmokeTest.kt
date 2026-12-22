@@ -757,4 +757,74 @@ class UiSmokeTest {
         composeRule.onNodeWithContentDescription("Save event").performClick()
         assertEquals("Room 204", saved?.location)
     }
+
+    @Test
+    fun eventEditor_saveButtonDisabledWhenEditingUnchangedEvent_andEnabledOnEdit() {
+        val parsed = parser.parse("Standup daily at 10:00", ParseContext(clock = clock, zoneId = berlin))
+        val event = parsed.toCalendarEvent(fallbackCalendarId = "cal-1")
+        val targetDate = LocalDate.of(2026, 12, 12)
+        val occurrence = RecurrenceEngine.expandEvents(listOf(event), targetDate, targetDate, berlin).single()
+        var saveSeriesCount = 0
+        var modifySingleCount = 0
+
+        composeRule.setContent {
+            FeyrelCalendarTheme(preference = ThemePreference.DARK) {
+                EventEditorContent(
+                    target = EditorTarget.EditOccurrence(occurrence),
+                    calendars = calendars,
+                    defaultReminderMinutes = 15,
+                    onDismiss = {},
+                    onSaveSeries = { saveSeriesCount++ },
+                    onModifySingleOccurrence = { _, _, _, _, _, _, _, _, _, _, _ -> modifySingleCount++ },
+                    onDeleteSeries = {},
+                    onCancelSingleOccurrence = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Save event").assertIsNotEnabled()
+        composeRule.onNodeWithTag("editor_title_input").performTextReplacement("Standup Edited")
+        composeRule.onNodeWithContentDescription("Save event").assertIsEnabled()
+        assertEquals(0, saveSeriesCount)
+        assertEquals(0, modifySingleCount)
+    }
+
+    @Test
+    fun eventEditor_editRecurringEventAfterPickerAndPressSave_showsRecurringChoiceWithoutCrash() {
+        val parsed = parser.parse("Standup daily at 10:00", ParseContext(clock = clock, zoneId = berlin))
+        val event = parsed.toCalendarEvent(fallbackCalendarId = "cal-1")
+        val targetDate = LocalDate.of(2026, 12, 12)
+        val occurrence = RecurrenceEngine.expandEvents(listOf(event), targetDate, targetDate, berlin).single()
+        var savedSeries: CalendarEvent? = null
+        var modifiedTitle: String? = null
+
+        composeRule.setContent {
+            FeyrelCalendarTheme(preference = ThemePreference.DARK) {
+                EventEditorContent(
+                    target = EditorTarget.EditOccurrence(occurrence),
+                    calendars = calendars,
+                    defaultReminderMinutes = 15,
+                    onDismiss = {},
+                    onSaveSeries = { savedSeries = it },
+                    onModifySingleOccurrence = { _, _, t, _, _, _, _, _, _, _, _ -> modifiedTitle = t },
+                    onDeleteSeries = {},
+                    onCancelSingleOccurrence = { _, _ -> },
+                )
+            }
+        }
+
+        // Open time picker, confirm, edit title, then press Save -> must not crash with ClassCastException
+        composeRule.onNodeWithContentDescription("Start time").performClick()
+        composeRule.onNodeWithText("OK").performClick()
+        composeRule.onNodeWithTag("editor_title_input").performTextReplacement("Updated Standup")
+        composeRule.onNodeWithContentDescription("Save event").performClick()
+        composeRule.onNodeWithText("Edit recurring event").assertIsDisplayed()
+        composeRule.onNodeWithText("This occurrence").performClick()
+        assertEquals("Updated Standup", modifiedTitle)
+
+        // Press Save again and choose Entire series
+        composeRule.onNodeWithContentDescription("Save event").performClick()
+        composeRule.onNodeWithText("Entire series").performClick()
+        assertEquals("Updated Standup", savedSeries?.title)
+    }
 }

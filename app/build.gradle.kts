@@ -40,8 +40,8 @@ android {
         applicationId = "org.feyrel.calendar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
         val repositoryUrl = projectLink("feyrelCalendar.repositoryUrl")
         val websiteUrl = projectLink("feyrelCalendar.websiteUrl")
         val donationUrl = projectLink("feyrelCalendar.donationUrl")

@@ -9,6 +9,7 @@ on:
       - 'LICENSE'
       - 'licenses/**'
       - 'docs/**'
+      - 'fastlane/**'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/FUNDING.yml'
   pull_request:
@@ -19,6 +20,7 @@ on:
       - 'LICENSE'
       - 'licenses/**'
       - 'docs/**'
+      - 'fastlane/**'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/FUNDING.yml'
   workflow_dispatch:

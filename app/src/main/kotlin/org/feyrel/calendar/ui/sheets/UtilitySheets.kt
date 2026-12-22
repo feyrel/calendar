@@ -83,6 +83,7 @@ import org.feyrel.calendar.model.CalendarAccount
 import org.feyrel.calendar.model.CalendarEvent
 import org.feyrel.calendar.rememberActiveLocale
 import org.feyrel.calendar.ui.formatTime
+import org.feyrel.calendar.ui.localizedDisplayName
 import org.feyrel.calendar.ui.theme.AppAlertDialog
 import org.feyrel.calendar.ui.theme.CalendarPalette
 import org.feyrel.calendar.ui.theme.CalendarPaletteNamed
@@ -257,7 +258,12 @@ fun CalendarsSheetContent(
     var newName by remember { mutableStateOf("") }
     var selectedColor by remember { mutableStateOf<Long?>(null) }
     var newDefaultDuration by remember { mutableIntStateOf(CalendarAccount.DEFAULT_DURATION_MINUTES) }
-    val newCalendarColor = selectedColor ?: if (newName.trim().equals(CalendarRepository.DEFAULT_CALENDAR_NAME, ignoreCase = true)) {
+    val context = LocalContext.current
+    val defaultCalDisplayName = stringResource(R.string.default_calendar_name)
+    val newCalendarColor = selectedColor ?: if (
+        newName.trim().equals(CalendarRepository.DEFAULT_CALENDAR_NAME, ignoreCase = true) ||
+        newName.trim().equals(defaultCalDisplayName, ignoreCase = true)
+    ) {
         CalendarRepository.DEFAULT_CALENDAR_COLOR
     } else {
         CalendarPalette[1]
@@ -272,15 +278,14 @@ fun CalendarsSheetContent(
     var editError by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<CalendarAccount?>(null) }
 
-    val context = LocalContext.current
-    val defaultCalName = calendars.firstOrNull { it.isDefault }?.name
+    val defaultCalName = calendars.firstOrNull { it.isDefault }?.localizedDisplayName(context)
         ?: stringResource(R.string.calendars_default_fallback)
 
     fun startEditing(cal: CalendarAccount) {
         showCreateForm = false
         createError = null
         editingCalendarId = cal.id
-        editName = cal.name
+        editName = cal.localizedDisplayName(context)
         editColor = cal.colorArgb
         editDefaultDuration = cal.defaultDurationMinutes
         editError = null
@@ -300,7 +305,7 @@ fun CalendarsSheetContent(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.calendars_delete_title)) },
             text = {
-                Text(stringResource(R.string.calendars_delete_body, toDelete.name, defaultCalName))
+                Text(stringResource(R.string.calendars_delete_body, toDelete.localizedDisplayName(context), defaultCalName))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -334,10 +339,11 @@ fun CalendarsSheetContent(
         val colorPrefix = stringResource(R.string.calendars_color_prefix)
         val customCalendarColorTitle = stringResource(R.string.color_custom_calendar)
         calendars.forEach { cal ->
-            val toggleVisCd = stringResource(R.string.calendars_toggle_visibility_cd, cal.name)
-            val editCalCd = stringResource(R.string.calendars_edit_cd, cal.name)
-            val editIconCd = stringResource(R.string.calendars_edit_icon_cd, cal.name)
-            val deleteCalCd = stringResource(R.string.calendars_delete_cd, cal.name)
+            val calDisplayName = cal.localizedDisplayName(context)
+            val toggleVisCd = stringResource(R.string.calendars_toggle_visibility_cd, calDisplayName)
+            val editCalCd = stringResource(R.string.calendars_edit_cd, calDisplayName)
+            val editIconCd = stringResource(R.string.calendars_edit_icon_cd, calDisplayName)
+            val deleteCalCd = stringResource(R.string.calendars_delete_cd, calDisplayName)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -368,7 +374,7 @@ fun CalendarsSheetContent(
                     )
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text(cal.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(calDisplayName, style = MaterialTheme.typography.bodyLarge)
                         val durationText = stringResource(
                             R.string.calendars_events_duration,
                             formatEventDuration(context, cal.defaultDurationMinutes),
@@ -401,7 +407,8 @@ fun CalendarsSheetContent(
             val editNameCd = stringResource(R.string.calendars_edit_name_cd)
             val saveChangesCd = stringResource(R.string.calendars_save_changes_cd)
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-            Text(stringResource(R.string.calendars_edit_title, target.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            val targetDisplayName = target.localizedDisplayName(context)
+            Text(stringResource(R.string.calendars_edit_title, targetDisplayName), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(
                 value = editName,
                 onValueChange = { editName = it; editError = null },
@@ -440,14 +447,28 @@ fun CalendarsSheetContent(
                 Button(
                     onClick = {
                         val trimmed = editName.trim()
-                        val duplicate = calendars.any { it.id != target.id && it.name.equals(trimmed, ignoreCase = true) }
+                        val duplicate = calendars.any {
+                            it.id != target.id && (
+                                it.name.equals(trimmed, ignoreCase = true) ||
+                                    it.localizedDisplayName(context).equals(trimmed, ignoreCase = true)
+                                )
+                        }
                         when {
                             trimmed.isEmpty() -> editError = context.getString(R.string.calendars_error_empty_name)
                             duplicate -> editError = context.getString(R.string.calendars_error_duplicate_name, trimmed)
                             else -> {
+                                val storedName = if (
+                                    target.isDefault &&
+                                    target.name == CalendarRepository.DEFAULT_CALENDAR_NAME &&
+                                    trimmed == targetDisplayName
+                                ) {
+                                    CalendarRepository.DEFAULT_CALENDAR_NAME
+                                } else {
+                                    trimmed
+                                }
                                 onUpdateCalendar(
                                     target.copy(
-                                        name = trimmed,
+                                        name = storedName,
                                         colorArgb = editColor,
                                         defaultDurationMinutes = editDefaultDuration,
                                     )
@@ -514,7 +535,10 @@ fun CalendarsSheetContent(
                 Button(
                     onClick = {
                         val trimmed = newName.trim()
-                        val duplicate = calendars.any { it.name.equals(trimmed, ignoreCase = true) }
+                        val duplicate = calendars.any {
+                            it.name.equals(trimmed, ignoreCase = true) ||
+                                it.localizedDisplayName(context).equals(trimmed, ignoreCase = true)
+                        }
                         when {
                             trimmed.isEmpty() -> createError = context.getString(R.string.calendars_error_empty_name)
                             duplicate -> createError = context.getString(R.string.calendars_error_duplicate_name, trimmed)

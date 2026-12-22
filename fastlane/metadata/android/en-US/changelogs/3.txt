@@ -1,0 +1,3 @@
+- Fixed a crash when saving an event after using a date or time picker in the event editor
+- Fixed saving a recurring event jumping back to the series' original start date in Month view, disabled Save when nothing changed, and removed a brief flash on save
+- Fixed the default calendar name showing as General instead of Общий in Russian

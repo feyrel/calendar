@@ -294,12 +294,23 @@ class CalendarViewModel(
         preselectedDurationMinutes: Int? = null,
     ): ParseResult {
         val cals = calendars.value
-        val targets = cals.map { CalendarTarget(it.id, it.name, it.colorArgb, it.defaultDurationMinutes) }
+        val locale = resolveLocale(settings.value.language)
+        val targets = cals.flatMap { cal ->
+            val primary = CalendarTarget(cal.id, cal.name, cal.colorArgb, cal.defaultDurationMinutes)
+            if (cal.isDefault && cal.name == CalendarRepository.DEFAULT_CALENDAR_NAME && locale.language == "ru") {
+                listOf(
+                    CalendarTarget(cal.id, "Общий", cal.colorArgb, cal.defaultDurationMinutes),
+                    primary,
+                )
+            } else {
+                listOf(primary)
+            }
+        }
         val defaultCal = cals.firstOrNull { it.isDefault } ?: cals.firstOrNull()
         val ctx = ParseContext(
             clock = currentClock(),
             zoneId = currentZone(),
-            locale = resolveLocale(settings.value.language),
+            locale = locale,
             preselectedDate = preselectedDate,
             availableCalendars = targets,
             defaultCalendarId = defaultCal?.id,
@@ -351,12 +362,16 @@ class CalendarViewModel(
         }
     }
 
-    fun saveEvent(event: CalendarEvent, onSaved: () -> Unit = {}) {
+    fun saveEvent(
+        event: CalendarEvent,
+        selectDate: LocalDate? = LocalDate.parse(event.startDateIso),
+        onSaved: () -> Unit = {},
+    ) {
         viewModelScope.launch {
             val defaultCal = repository.ensureDefaultCalendar()
             val fixed = if (event.calendarId.isBlank()) event.copy(calendarId = defaultCal.id) else event
             repository.saveEvent(fixed)
-            _selectedDate.value = LocalDate.parse(fixed.startDateIso)
+            selectDate?.let { _selectedDate.value = it }
             postLocalizedStatus("Saved \"${fixed.title}\"") {
                 it.getString(R.string.status_saved_event, fixed.title)
             }
@@ -795,7 +810,7 @@ class CalendarViewModel(
                 }
                 if (targetCalendar != null) {
                     postLocalizedStatus("Exported \"${targetCalendar.name}\" to ICS") {
-                        it.getString(R.string.status_exported_calendar_ics, targetCalendar.name)
+                        it.getString(R.string.status_exported_calendar_ics, targetCalendar.localizedDisplayName(it))
                     }
                 } else {
                     postLocalizedStatus("Exported ICS") { it.getString(R.string.status_exported_ics) }

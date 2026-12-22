@@ -95,6 +95,7 @@ import org.feyrel.calendar.rememberActiveLocale
 import org.feyrel.calendar.ui.capitalizeFirst
 import org.feyrel.calendar.ui.formatGutterTime
 import org.feyrel.calendar.ui.formatTimeRange
+import org.feyrel.calendar.ui.localizedDisplayName
 import org.feyrel.calendar.ui.localizedShortLabel
 import org.feyrel.calendar.ui.localizedSummary
 import org.feyrel.calendar.ui.theme.CalendarTokens
@@ -766,7 +767,7 @@ fun TimeGridCalendarView(
                                                     else Color(calendarsById[block.occurrence.event.calendarId]?.colorArgb ?: 0xFF7AA2F7)
                                                 val foreground = if (isPast) pastText else colors.onSurface
                                                 val metadataColor = if (isPast) pastText else colors.onSurfaceVariant
-                                                val calName = calendarsById[block.occurrence.event.calendarId]?.name
+                                                val calName = calendarsById[block.occurrence.event.calendarId]?.localizedDisplayName(context)
                                                 val timeDesc = formatTimeRange(block.occurrence.startZoned, block.occurrence.endZoned, use24HourTime, locale = locale)
                                                 val blockStyle = timelineBlockStyle(
                                                     heightDp = heightDp.value,

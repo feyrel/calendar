@@ -108,6 +108,7 @@ import org.feyrel.calendar.data.prefs.TimeFormatPreference
 import org.feyrel.calendar.data.prefs.TimelineMode
 import org.feyrel.calendar.model.CalendarAccount
 import org.feyrel.calendar.reminders.ReminderDeliveryStatus
+import org.feyrel.calendar.ui.localizedDisplayName
 import org.feyrel.calendar.ui.icons.CalendarMonth
 import org.feyrel.calendar.ui.icons.DarkMode
 import org.feyrel.calendar.ui.icons.ExpandLess
@@ -1011,8 +1012,9 @@ private fun CalendarSettings(
                 Text(stringResource(R.string.settings_default_duration_by_calendar), style = MaterialTheme.typography.labelLarge)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     calendars.forEach { cal ->
+                        val calDisplayName = cal.localizedDisplayName(context)
                         val expanded = expandedCalendarId == cal.id
-                        val durationCd = stringResource(R.string.settings_set_duration_for_cd, cal.name)
+                        val durationCd = stringResource(R.string.settings_set_duration_for_cd, calDisplayName)
                         Column {
                             Row(
                                 modifier = Modifier
@@ -1035,7 +1037,7 @@ private fun CalendarSettings(
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    text = cal.name,
+                                    text = calDisplayName,
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
@@ -1427,11 +1429,12 @@ private fun DataPrivacySettings(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                         calendars.forEach { cal ->
+                            val calDisplayName = cal.localizedDisplayName(context)
                             val hasEvents = (calendarEventCounts[cal.id] ?: 0) > 0
                             val exportCd = if (hasEvents) {
-                                stringResource(R.string.settings_ics_export_calendar_cd, cal.name)
+                                stringResource(R.string.settings_ics_export_calendar_cd, calDisplayName)
                             } else {
-                                stringResource(R.string.settings_ics_export_calendar_empty_cd, cal.name)
+                                stringResource(R.string.settings_ics_export_calendar_empty_cd, calDisplayName)
                             }
                             Row(
                                 modifier = Modifier
@@ -1454,7 +1457,7 @@ private fun DataPrivacySettings(
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    text = cal.name,
+                                    text = calDisplayName,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (hasEvents) MaterialTheme.colorScheme.onSurface else mutedColor,
                                     modifier = Modifier.weight(1f),

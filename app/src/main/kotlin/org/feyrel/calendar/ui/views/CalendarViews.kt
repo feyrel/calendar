@@ -123,6 +123,7 @@ import org.feyrel.calendar.model.ReminderSpec
 import org.feyrel.calendar.rememberActiveLocale
 import org.feyrel.calendar.ui.capitalizeFirst
 import org.feyrel.calendar.ui.formatTimeRange
+import org.feyrel.calendar.ui.localizedDisplayName
 import org.feyrel.calendar.ui.localizedLabel
 import org.feyrel.calendar.ui.localizedShortLabel
 import org.feyrel.calendar.ui.localizedSummary
@@ -584,10 +585,15 @@ fun MonthCalendarView(
 
             val zone = ZoneId.systemDefault()
             val agendaStart = if (showPastEvents) selectedDate else maxOf(selectedDate, today)
-            val agendaEvents = eventsForPage(
+            val rawAgendaEvents = eventsForPage(
                 rangeSource, events, agendaStart, agendaStart.plusDays(MAX_SPARSE_LOOKAHEAD_DAYS.toLong()), zone,
                 includeFollowing = true,
             )
+            // Keep the last loaded event list while a new date-range query loads so switching days
+            // or moving an event's date doesn't briefly unmount and blank out the agenda.
+            var lastAgendaEvents by remember { mutableStateOf<List<CalendarEvent>?>(null) }
+            if (rawAgendaEvents != null) lastAgendaEvents = rawAgendaEvents
+            val agendaEvents = rawAgendaEvents ?: lastAgendaEvents
             val agenda = if (agendaEvents == null) AgendaLoadState() else {
                 rememberAgendaWindow(
                     events = agendaEvents,
@@ -728,7 +734,9 @@ private fun rememberAgendaWindow(
     showPastEvents: Boolean = true,
 ): AgendaLoadState {
     val start = if (showPastEvents) selectedDate else maxOf(selectedDate, today)
-    val state = remember(events, start, zone, loader, showPastEvents) {
+    // Retain the previous agenda window while recomputing for updated events or selectedDate
+    // so edits and date shifts don't flash blank.
+    val state = remember(zone, loader, showPastEvents) {
         mutableStateOf(AgendaLoadState())
     }
     val latestNow by rememberUpdatedState(now)
@@ -752,12 +760,11 @@ private fun rememberAgendaWindow(
     val rowCount by remember(visibleSections) {
         derivedStateOf { visibleSections.value.sumOf { 1 + maxOf(1, it.occurrences.size) } }
     }
-    LaunchedEffect(state, listState, retry, selectedDate, today, showPastEvents) {
+    LaunchedEffect(events, start, state, listState, retry, selectedDate, today, showPastEvents) {
+        var window: AgendaWindowResult? = null
         while (true) {
-            val current = state.value
-            val window = current.window
             if (window != null && !window.hasMorePossible) break
-            if (window != null && !current.hasError) {
+            if (window != null) {
                 snapshotFlow {
                     val layout = listState.layoutInfo
                     val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
@@ -775,11 +782,12 @@ private fun rememberAgendaWindow(
                         isUpcoming = if (showPastEvents) { { true } } else { { !it.hasEnded(loadTime, today) } },
                     )
                 }
+                window = next
                 state.value = AgendaLoadState(window = next)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                state.value = current.copy(hasError = true)
+                state.value = state.value.copy(hasError = true)
                 break
             }
         }
@@ -1059,7 +1067,7 @@ internal fun CompactAgendaRow(
                         append(", ")
                         append(context.getString(R.string.agenda_reminders_cd, reminders.localizedSummary(context)))
                     }
-                    calendar?.let { append(", ${it.name}") }
+                    calendar?.let { append(", ${it.localizedDisplayName(context)}") }
                 }
             },
         verticalAlignment = Alignment.CenterVertically,

@@ -81,6 +81,7 @@ import org.feyrel.calendar.reminders.ReminderDeliveryStatus
 import org.feyrel.calendar.ui.CalendarViewMode
 import org.feyrel.calendar.ui.CalendarViewModel
 import org.feyrel.calendar.ui.icsExportFileName
+import org.feyrel.calendar.ui.localizedDisplayName
 import org.feyrel.calendar.ui.icons.Close
 import org.feyrel.calendar.ui.icons.Icons
 import org.feyrel.calendar.ui.icons.Notifications
@@ -549,23 +550,37 @@ fun CalendarAppRoot(
                         onDismiss = { activeSheet = ActiveSheet.NONE },
                         onSaveSeries = { event ->
                             val hasReminders = event.reminders.isNotEmpty()
-                            vm.saveEvent(event) {
-                                activeSheet = ActiveSheet.NONE
+                            val focusDate = if (target is EditorTarget.EditOccurrence && target.occurrence.isRecurringInstance) {
+                                val oldSeriesStart = runCatching { LocalDate.parse(target.occurrence.event.startDateIso) }.getOrNull()
+                                val newSeriesStart = runCatching { LocalDate.parse(event.startDateIso) }.getOrNull()
+                                if (oldSeriesStart != null && newSeriesStart != null) {
+                                    val dayShift = java.time.temporal.ChronoUnit.DAYS.between(oldSeriesStart, newSeriesStart)
+                                    target.occurrence.startDate.plusDays(dayShift)
+                                } else {
+                                    target.occurrence.startDate
+                                }
+                            } else {
+                                LocalDate.parse(event.startDateIso)
+                            }
+                            activeSheet = ActiveSheet.NONE
+                            vm.saveEvent(event, selectDate = focusDate) {
                                 maybePromptReminderNotifications(hasReminders)
                             }
                         },
                         onModifySingleOccurrence = { eventId, occIso, t, d, l, allDay, sMs, eMs, sIso, eIso, rems ->
                             val hasReminders = rems.isNotEmpty()
+                            activeSheet = ActiveSheet.NONE
                             vm.modifySingleOccurrence(eventId, occIso, t, d, l, allDay, sMs, eMs, sIso, eIso, rems) {
-                                activeSheet = ActiveSheet.NONE
                                 maybePromptReminderNotifications(hasReminders)
                             }
                         },
                         onDeleteSeries = { eventId ->
-                            vm.deleteEventSeries(eventId) { activeSheet = ActiveSheet.NONE }
+                            activeSheet = ActiveSheet.NONE
+                            vm.deleteEventSeries(eventId)
                         },
                         onCancelSingleOccurrence = { eventId, occIso ->
-                            vm.cancelSingleOccurrence(eventId, occIso) { activeSheet = ActiveSheet.NONE }
+                            activeSheet = ActiveSheet.NONE
+                            vm.cancelSingleOccurrence(eventId, occIso)
                         },
                     )
                 }
@@ -655,7 +670,7 @@ fun CalendarAppRoot(
                 },
                 onExportCalendarIcsConfirmed = { calendar ->
                     vm.stageIcsExportCalendar(calendar)
-                    exportIcsLauncher.launch(icsExportFileName(calendar.name))
+                    exportIcsLauncher.launch(icsExportFileName(calendar.localizedDisplayName(context)))
                 },
                 onImportIcs = {
                     importIcsLauncher.launch(arrayOf("text/calendar", "text/plain", "*/*"))

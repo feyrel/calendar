@@ -3,12 +3,21 @@ package org.feyrel.calendar.ui
 import android.content.Context
 import org.feyrel.calendar.R
 import org.feyrel.calendar.activeLocale
+import org.feyrel.calendar.data.CalendarRepository
+import org.feyrel.calendar.model.CalendarAccount
 import org.feyrel.calendar.model.RecurrenceFrequency
 import org.feyrel.calendar.model.RecurrenceRule
 import org.feyrel.calendar.model.ReminderSpec
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
+
+fun CalendarAccount.localizedDisplayName(context: Context): String =
+    if (isDefault && name == CalendarRepository.DEFAULT_CALENDAR_NAME) {
+        context.getString(R.string.default_calendar_name)
+    } else {
+        name
+    }
 
 fun DayOfWeek.localizedShortLabel(locale: Locale): String =
     getDisplayName(TextStyle.SHORT_STANDALONE, locale).capitalizeFirst(locale)

@@ -168,6 +168,7 @@
     <string name="search_placeholder">Search titles, locations, notes…</string>
     <string name="search_empty">No matching events</string>
     <string name="calendars_title">Calendars</string>
+    <string name="default_calendar_name">General</string>
     <string name="calendars_default_fallback">default</string>
     <string name="calendars_delete_title">Delete calendar?</string>
     <string name="calendars_delete_body">Delete \"%1$s\"? Existing events in this calendar will be moved to \"%2$s\" and will not be deleted.</string>

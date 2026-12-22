@@ -115,6 +115,7 @@ import org.feyrel.calendar.ui.icons.Place
 import org.feyrel.calendar.ui.icons.Public
 import org.feyrel.calendar.ui.icons.Repeat
 import org.feyrel.calendar.ui.icons.Schedule
+import org.feyrel.calendar.ui.localizedDisplayName
 import org.feyrel.calendar.ui.localizedLabel
 import org.feyrel.calendar.ui.localizedShortLabel
 import org.feyrel.calendar.ui.localizedSummary
@@ -152,6 +153,28 @@ private enum class CustomReminderUnit(val multiplierMinutes: Int) {
     MINUTES(1),
     HOURS(60),
     DAYS(1440),
+}
+
+sealed interface EditorClosingDialog {
+    data class RecurringSave(
+        val onEntireSeries: () -> Boolean,
+        val onThisOccurrence: () -> Boolean,
+    ) : EditorClosingDialog
+
+    data class RecurringDelete(
+        val occurrenceDateIso: String,
+        val onEntireSeries: () -> Unit,
+        val onThisOccurrence: () -> Unit,
+    ) : EditorClosingDialog
+
+    data class DeleteConfirm(
+        val eventTitle: String,
+        val onConfirm: () -> Unit,
+    ) : EditorClosingDialog
+
+    data class DiscardConfirm(
+        val onDiscard: () -> Unit,
+    ) : EditorClosingDialog
 }
 
 sealed interface EditorTarget {
@@ -192,6 +215,7 @@ fun EventEditorSheet(
 ) {
     var isDirty by remember(target) { mutableStateOf(false) }
     var externalDismissRequests by remember(target) { mutableIntStateOf(0) }
+    var closingDialog by remember(target) { mutableStateOf<EditorClosingDialog?>(null) }
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { next ->
@@ -203,6 +227,72 @@ fun EventEditorSheet(
             }
         },
     )
+    // Compose all sheet-closing confirmation dialogs before ModalBottomSheet so when the sheet
+    // closes on confirm, ModalBottomSheet tears down before the dialog window — preventing a
+    // 1-frame undimmed sheet flash.
+    when (val dialog = closingDialog) {
+        is EditorClosingDialog.RecurringSave -> AppAlertDialog(
+            onDismissRequest = { closingDialog = null },
+            title = { Text(stringResource(R.string.editor_recurring_edit_title)) },
+            text = { Text(stringResource(R.string.editor_recurring_edit_body)) },
+            confirmButton = {
+                TextButton(onClick = { if (!dialog.onEntireSeries()) closingDialog = null }) {
+                    Text(stringResource(R.string.editor_entire_series))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!dialog.onThisOccurrence()) closingDialog = null }) {
+                    Text(stringResource(R.string.editor_this_occurrence))
+                }
+            },
+        )
+        is EditorClosingDialog.RecurringDelete -> AppAlertDialog(
+            onDismissRequest = { closingDialog = null },
+            title = { Text(stringResource(R.string.editor_recurring_delete_title)) },
+            text = { Text(stringResource(R.string.editor_recurring_delete_body, dialog.occurrenceDateIso)) },
+            confirmButton = {
+                TextButton(onClick = dialog.onEntireSeries) {
+                    Text(stringResource(R.string.editor_entire_series), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = dialog.onThisOccurrence) {
+                    Text(stringResource(R.string.editor_this_occurrence))
+                }
+            },
+        )
+        is EditorClosingDialog.DeleteConfirm -> AppAlertDialog(
+            onDismissRequest = { closingDialog = null },
+            title = { Text(stringResource(R.string.editor_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.editor_delete_confirm_body, dialog.eventTitle)) },
+            confirmButton = {
+                TextButton(onClick = dialog.onConfirm) {
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { closingDialog = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+        is EditorClosingDialog.DiscardConfirm -> AppAlertDialog(
+            onDismissRequest = { closingDialog = null },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_body)) },
+            confirmButton = {
+                TextButton(onClick = dialog.onDiscard) {
+                    Text(stringResource(R.string.editor_discard_action), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { closingDialog = null }) {
+                    Text(stringResource(R.string.editor_keep_editing))
+                }
+            },
+        )
+        null -> Unit
+    }
     ModalBottomSheet(
         onDismissRequest = {
             if (isDirty) {
@@ -230,6 +320,7 @@ fun EventEditorSheet(
                 recentLocations = recentLocations,
                 onDirtyChange = { isDirty = it },
                 externalDismissRequests = externalDismissRequests,
+                onRequestClosingDialog = { closingDialog = it },
             )
         }
     }
@@ -264,8 +355,62 @@ fun EventEditorContent(
     recentLocations: List<String> = emptyList(),
     onDirtyChange: (Boolean) -> Unit = {},
     externalDismissRequests: Int = 0,
+    onRequestClosingDialog: ((EditorClosingDialog) -> Unit)? = null,
 ) {
+    // Delegate into a non-inline composable inside key() so Compose emits proper
+    // replace-group boundaries around conditional dialogs.
     key(target) {
+        EventEditorBody(
+            target = target,
+            calendars = calendars,
+            defaultReminderMinutes = defaultReminderMinutes,
+            onDismiss = onDismiss,
+            onSaveSeries = onSaveSeries,
+            onModifySingleOccurrence = onModifySingleOccurrence,
+            onDeleteSeries = onDeleteSeries,
+            onCancelSingleOccurrence = onCancelSingleOccurrence,
+            modifier = modifier,
+            now = now,
+            use24HourTime = use24HourTime,
+            recentLocations = recentLocations,
+            onDirtyChange = onDirtyChange,
+            externalDismissRequests = externalDismissRequests,
+            onRequestClosingDialog = onRequestClosingDialog,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun EventEditorBody(
+    target: EditorTarget,
+    calendars: List<CalendarAccount>,
+    defaultReminderMinutes: Int,
+    onDismiss: () -> Unit,
+    onSaveSeries: (CalendarEvent) -> Unit,
+    onModifySingleOccurrence: (
+        eventId: String,
+        occurrenceDateIso: String,
+        title: String,
+        description: String,
+        location: String,
+        allDay: Boolean,
+        startMillis: Long,
+        endMillis: Long,
+        startDateIso: String,
+        endDateIso: String,
+        reminders: List<ReminderSpec>,
+    ) -> Unit,
+    onDeleteSeries: (String) -> Unit,
+    onCancelSingleOccurrence: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
+    now: Instant = Instant.now(),
+    use24HourTime: Boolean = true,
+    recentLocations: List<String> = emptyList(),
+    onDirtyChange: (Boolean) -> Unit = {},
+    externalDismissRequests: Int = 0,
+    onRequestClosingDialog: ((EditorClosingDialog) -> Unit)? = null,
+) {
         val context = LocalContext.current
         val locale = rememberActiveLocale()
         val listState = rememberLazyListState()
@@ -392,18 +537,26 @@ fun EventEditorContent(
             onDirtyChange(isDirty)
         }
 
+        fun requestDiscardDialog() {
+            if (onRequestClosingDialog != null) {
+                onRequestClosingDialog(EditorClosingDialog.DiscardConfirm(onDiscard = onDismiss))
+            } else {
+                showDiscardConfirm = true
+            }
+        }
+
         LaunchedEffect(externalDismissRequests) {
             if (externalDismissRequests > 0) {
-                if (isDirty) showDiscardConfirm = true else onDismiss()
+                if (isDirty) requestDiscardDialog() else onDismiss()
             }
         }
 
         BackHandler(enabled = isDirty) {
-            showDiscardConfirm = true
+            requestDiscardDialog()
         }
 
         fun requestDismiss() {
-            if (isDirty) showDiscardConfirm = true else onDismiss()
+            if (isDirty) requestDiscardDialog() else onDismiss()
         }
 
         fun clearError(field: EditorErrorField) {
@@ -1532,9 +1685,30 @@ fun EventEditorContent(
                     IconButton(
                         onClick = {
                             if (editingOcc?.isRecurringInstance == true) {
-                                showRecurringDeleteChoice = true
+                                if (onRequestClosingDialog != null) {
+                                    onRequestClosingDialog(
+                                        EditorClosingDialog.RecurringDelete(
+                                            occurrenceDateIso = editingOcc.occurrenceDateIso,
+                                            onEntireSeries = { onDeleteSeries(editingOcc.event.id) },
+                                            onThisOccurrence = {
+                                                onCancelSingleOccurrence(editingOcc.event.id, editingOcc.occurrenceDateIso)
+                                            },
+                                        )
+                                    )
+                                } else {
+                                    showRecurringDeleteChoice = true
+                                }
                             } else {
-                                showDeleteConfirm = true
+                                if (onRequestClosingDialog != null) {
+                                    onRequestClosingDialog(
+                                        EditorClosingDialog.DeleteConfirm(
+                                            eventTitle = title.trim().ifEmpty { existingEvent.title },
+                                            onConfirm = { onDeleteSeries(existingEvent.id) },
+                                        )
+                                    )
+                                } else {
+                                    showDeleteConfirm = true
+                                }
                             }
                         },
                         modifier = Modifier.semantics { contentDescription = deleteCd },
@@ -1557,10 +1731,41 @@ fun EventEditorContent(
                         Text(stringResource(R.string.action_cancel))
                     }
                     Button(
+                        enabled = existingEvent == null || isDirty,
                         onClick = {
                             val built = buildValidated() ?: return@Button
                             if (editingOcc?.isRecurringInstance == true) {
-                                showRecurringSaveChoice = true
+                                if (onRequestClosingDialog != null) {
+                                    onRequestClosingDialog(
+                                        EditorClosingDialog.RecurringSave(
+                                            onEntireSeries = {
+                                                val seriesBuilt = buildValidated(saveAsSeries = true) ?: return@RecurringSave false
+                                                onSaveSeries(seriesBuilt.first)
+                                                true
+                                            },
+                                            onThisOccurrence = {
+                                                val singleBuilt = buildValidated(saveAsSeries = false) ?: return@RecurringSave false
+                                                val evt = singleBuilt.first
+                                                onModifySingleOccurrence(
+                                                    editingOcc.event.id,
+                                                    editingOcc.occurrenceDateIso,
+                                                    evt.title,
+                                                    evt.description,
+                                                    evt.location,
+                                                    evt.allDay,
+                                                    singleBuilt.second,
+                                                    singleBuilt.third,
+                                                    evt.startDateIso,
+                                                    evt.endDateIso,
+                                                    evt.reminders,
+                                                )
+                                                true
+                                            },
+                                        )
+                                    )
+                                } else {
+                                    showRecurringSaveChoice = true
+                                }
                             } else {
                                 onSaveSeries(built.first)
                             }
@@ -1574,7 +1779,6 @@ fun EventEditorContent(
                 }
             }
         }
-    }
 }
 
 @Composable
@@ -1641,8 +1845,9 @@ private fun CalendarPill(
                     .clip(CircleShape)
                     .background(calColor),
             )
+            val context = LocalContext.current
             Text(
-                text = calendar.name,
+                text = calendar.localizedDisplayName(context),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = labelColor,

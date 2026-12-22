@@ -207,5 +207,33 @@ class QuickAddUndoTest {
         assertEquals(java.time.LocalTime.of(1, 30), overridden.endTime)
     }
 
+    @Test
+    fun saveEvent_preservesExplicitSelectDateInsteadOfJumpingToSeriesStart() = runBlocking {
+        val calendar = repo.ensureDefaultCalendar()
+        val seriesStart = LocalDate.of(2026, 11, 1)
+        val editedOccurrenceDate = LocalDate.of(2026, 12, 2)
+        vm.selectDate(editedOccurrenceDate)
+
+        val recurring = CalendarEvent(
+            id = "evt-recurring-1",
+            calendarId = calendar.id,
+            title = "Daily standup",
+            allDay = true,
+            startDateIso = seriesStart.toString(),
+            endDateIso = seriesStart.toString(),
+            startEpochMillis = seriesStart.atStartOfDay(berlin).toInstant().toEpochMilli(),
+            endEpochMillis = seriesStart.plusDays(1).atStartOfDay(berlin).toInstant().toEpochMilli(),
+            recurrenceRule = org.feyrel.calendar.model.RecurrenceRule(
+                frequency = org.feyrel.calendar.model.RecurrenceFrequency.DAILY,
+            ),
+        )
+
+        var done = false
+        vm.saveEvent(recurring, selectDate = editedOccurrenceDate) { done = true }
+        await { done }
+
+        assertEquals(editedOccurrenceDate, vm.selectedDate.value)
+    }
+
     private suspend fun repoEvents() = dao.getAllEventsIncludingDeleted()
 }

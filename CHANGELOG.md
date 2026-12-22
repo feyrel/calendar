@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
+### Fixed
+- Fixed a crash (`ClassCastException`) when saving an event after using a date or time picker in the event editor.
+- Fixed saving a recurring event jumping the calendar back to the series' original start date (which caused events in Month view to appear crossed out as past), and disabled the Save button when editing an event with no unsaved changes.
+- Eliminated a brief screen flash when saving or deleting an event from the event editor.
+- Fixed the default calendar name showing as `General` instead of `Общий` in the Russian localization (while preserving custom calendar names and cross-device sync compatibility).
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
@@ -26,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Customizable themes, color palettes, interface scaling, and launcher icon presets.
 - Offline-first local storage with end-to-end encrypted sync (Dropbox, Nextcloud, WebDAV), encrypted `.fcb` backups, and `.ics` import/export.
 
-[Unreleased]: https://github.com/feyrel/calendar/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/feyrel/calendar/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/feyrel/calendar/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/feyrel/calendar/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/feyrel/calendar/releases/tag/v0.1.0

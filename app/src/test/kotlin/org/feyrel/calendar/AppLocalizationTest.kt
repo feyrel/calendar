@@ -9,14 +9,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
+import org.feyrel.calendar.data.CalendarRepository
 import org.feyrel.calendar.data.prefs.AppLanguage
 import org.feyrel.calendar.data.prefs.AppSettings
 import org.feyrel.calendar.data.prefs.AppSettingsStore
 import org.feyrel.calendar.data.prefs.ThemePreference
+import org.feyrel.calendar.model.CalendarAccount
 import org.feyrel.calendar.model.RecurrenceFrequency
 import org.feyrel.calendar.model.RecurrenceRule
 import org.feyrel.calendar.model.ReminderSpec
 import org.feyrel.calendar.ui.formatReminderDateTime
+import org.feyrel.calendar.ui.localizedDisplayName
 import org.feyrel.calendar.ui.localizedLabel
 import org.feyrel.calendar.ui.localizedSummary
 import org.feyrel.calendar.ui.settings.SettingsPage
@@ -120,6 +123,32 @@ class AppLocalizationTest {
         assertEquals("За 1 день", ReminderSpec(1440).localizedLabel(ru))
         assertEquals("За 2 дня", ReminderSpec(2880).localizedLabel(ru))
         assertEquals("15 мин", ReminderSpec(15).localizedLabel(ru, compact = true))
+    }
+
+    @Test
+    fun defaultCalendarDisplayName_localizesStockGeneralAndPreservesCustomNames() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val en = localizedContext(base, "en")
+        val ru = localizedContext(base, "ru")
+
+        val stockDefault = CalendarAccount(
+            id = CalendarRepository.DEFAULT_CALENDAR_ID,
+            name = CalendarRepository.DEFAULT_CALENDAR_NAME,
+            colorArgb = CalendarRepository.DEFAULT_CALENDAR_COLOR,
+            isDefault = true,
+        )
+        val renamedDefault = stockDefault.copy(name = "Личный")
+        val customGeneral = CalendarAccount(
+            id = "cal-custom",
+            name = CalendarRepository.DEFAULT_CALENDAR_NAME,
+            colorArgb = 0xFF7AA2F7,
+            isDefault = false,
+        )
+
+        assertEquals("General", stockDefault.localizedDisplayName(en))
+        assertEquals("Общий", stockDefault.localizedDisplayName(ru))
+        assertEquals("Личный", renamedDefault.localizedDisplayName(ru))
+        assertEquals("General", customGeneral.localizedDisplayName(ru))
     }
 
     @Test
