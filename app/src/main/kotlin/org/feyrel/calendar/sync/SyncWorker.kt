@@ -14,7 +14,12 @@ class SyncWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as? CalendarApplication ?: return Result.success()
         val outcome = app.syncManager.syncNow()
-        if (outcome.isSuccess) return Result.success()
+        if (outcome.isSuccess) {
+            if (!isStopped) {
+                app.syncManager.scheduleNextAfterWorkerSuccess()
+            }
+            return Result.success()
+        }
         val rootCause = outcome.exceptionOrNull()?.let { it.cause ?: it }
         return when (rootCause) {
             is SyncException.NetworkFailure,

@@ -28,6 +28,29 @@ enum class TimelineMode(val days: Int, val shortLabel: String) {
     THREE_DAY(3, "3D"),
 }
 
+enum class SyncScheduleMode {
+    MANUAL,
+    INTERVAL,
+    DAILY,
+}
+
+data class SyncSchedule(
+    val mode: SyncScheduleMode = SyncScheduleMode.INTERVAL,
+    val intervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
+    val dailyHour: Int = DEFAULT_DAILY_HOUR,
+    val dailyMinute: Int = DEFAULT_DAILY_MINUTE,
+) {
+    companion object {
+        const val MIN_INTERVAL_MINUTES = 1
+        const val MAX_INTERVAL_MINUTES = 1440
+        const val DEFAULT_INTERVAL_MINUTES = 15
+        const val DEFAULT_DAILY_HOUR = 22
+        const val DEFAULT_DAILY_MINUTE = 0
+        val PresetIntervalMinutes: List<Int> = listOf(15, 30, 60, 360, 720, 1440)
+        val Default = SyncSchedule()
+    }
+}
+
 enum class TimeFormatPreference(val is24Hour: Boolean, val shortLabel: String, val label: String) {
     HOUR_24(true, "24h", "24-hour"),
     HOUR_12(false, "12h", "12-hour"),
@@ -198,6 +221,7 @@ data class AppSettings(
     val showPastEvents: Boolean = true,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val appIcon: AppIconConfig = AppIconConfig.Default,
+    val syncSchedule: SyncSchedule = SyncSchedule.Default,
     val deviceId: String = "",
 ) {
     fun backgroundColorArgb(darkTheme: Boolean): Long? =
@@ -255,6 +279,18 @@ class AppSettingsStore(context: Context) {
             prefs.getString(KEY_LANGUAGE, null)?.let(AppLanguage::valueOf)
         }.getOrNull() ?: AppLanguage.SYSTEM
         val appIcon = AppIconConfig.deserialize(prefs.getString(KEY_APP_ICON, null))
+        val syncScheduleMode = runCatching {
+            prefs.getString(KEY_SYNC_SCHEDULE_MODE, null)?.let(SyncScheduleMode::valueOf)
+        }.getOrNull() ?: SyncScheduleMode.INTERVAL
+        val syncSchedule = SyncSchedule(
+            mode = syncScheduleMode,
+            intervalMinutes = prefs.getInt(KEY_SYNC_INTERVAL_MINUTES, SyncSchedule.DEFAULT_INTERVAL_MINUTES)
+                .coerceIn(SyncSchedule.MIN_INTERVAL_MINUTES, SyncSchedule.MAX_INTERVAL_MINUTES),
+            dailyHour = prefs.getInt(KEY_SYNC_DAILY_HOUR, SyncSchedule.DEFAULT_DAILY_HOUR)
+                .coerceIn(0, 23),
+            dailyMinute = prefs.getInt(KEY_SYNC_DAILY_MINUTE, SyncSchedule.DEFAULT_DAILY_MINUTE)
+                .coerceIn(0, 59),
+        )
         return AppSettings(
             theme = theme,
             accentColorArgb = accent,
@@ -269,6 +305,7 @@ class AppSettingsStore(context: Context) {
             showPastEvents = prefs.getBoolean(KEY_SHOW_PAST_EVENTS, true),
             language = language,
             appIcon = appIcon,
+            syncSchedule = syncSchedule,
             deviceId = id,
         )
     }
@@ -374,6 +411,22 @@ class AppSettingsStore(context: Context) {
         _settings.update { it.copy(appIcon = icon) }
     }
 
+    fun setSyncSchedule(schedule: SyncSchedule) {
+        val normalized = schedule.copy(
+            intervalMinutes = schedule.intervalMinutes
+                .coerceIn(SyncSchedule.MIN_INTERVAL_MINUTES, SyncSchedule.MAX_INTERVAL_MINUTES),
+            dailyHour = schedule.dailyHour.coerceIn(0, 23),
+            dailyMinute = schedule.dailyMinute.coerceIn(0, 59),
+        )
+        prefs.edit()
+            .putString(KEY_SYNC_SCHEDULE_MODE, normalized.mode.name)
+            .putInt(KEY_SYNC_INTERVAL_MINUTES, normalized.intervalMinutes)
+            .putInt(KEY_SYNC_DAILY_HOUR, normalized.dailyHour)
+            .putInt(KEY_SYNC_DAILY_MINUTE, normalized.dailyMinute)
+            .apply()
+        _settings.update { it.copy(syncSchedule = normalized) }
+    }
+
     fun savePendingDropboxAuth(pending: PendingDropboxAuth) {
         prefs.edit()
             .putString(KEY_DROPBOX_PENDING_KEY, pending.appKey)
@@ -421,6 +474,10 @@ class AppSettingsStore(context: Context) {
         private const val KEY_FONT_SIZE = "font_size"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_APP_ICON = "app_icon"
+        private const val KEY_SYNC_SCHEDULE_MODE = "sync_schedule_mode"
+        private const val KEY_SYNC_INTERVAL_MINUTES = "sync_interval_minutes"
+        private const val KEY_SYNC_DAILY_HOUR = "sync_daily_hour"
+        private const val KEY_SYNC_DAILY_MINUTE = "sync_daily_minute"
         private const val KEY_NOTIF_PERMISSION_PROMPTED = "notif_permission_prompted"
         private const val KEY_REMINDER_NOTIF_PROMPTED = "reminder_notif_prompted"
         private const val KEY_DROPBOX_PENDING_KEY = "dropbox_pending_key"

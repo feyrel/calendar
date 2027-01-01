@@ -34,6 +34,7 @@ import org.feyrel.calendar.model.VectorClock
 import org.feyrel.calendar.reminders.ReminderScheduler
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import java.util.UUID
 
 class CalendarRepository(
@@ -483,15 +484,16 @@ class CalendarRepository(
     }
 
     suspend fun exportAllToIcs(): String = withContext(Dispatchers.Default) {
+        val calendars = dao.getAllCalendarsIncludingDeleted().map { it.toDomain() }.filter { !it.deleted }
         val events = dao.getAllEventsIncludingDeleted().map { it.toDomain() }.filter { !it.deleted }
-        IcsCodec.exportToIcs(events, calendarName = "Feyrel Calendar")
+        IcsCodec.exportToIcs(events, calendarName = "Feyrel Calendar", calendars = calendars)
     }
 
     suspend fun exportCalendarToIcs(calendarId: String): String = withContext(Dispatchers.Default) {
         val calendar = dao.getCalendarById(calendarId)?.toDomain()?.takeUnless { it.deleted }
             ?: error("Calendar not found")
         val events = dao.getActiveEventsForCalendar(calendarId).map { it.toDomain() }
-        IcsCodec.exportToIcs(events, calendarName = calendar.name)
+        IcsCodec.exportToIcs(events, calendarName = calendar.name, calendars = listOf(calendar))
     }
 
     private suspend fun upsertEventsBatchInTx(events: List<CalendarEvent>) {
@@ -531,18 +533,76 @@ class CalendarRepository(
     }
 
     suspend fun importFromIcs(icsContent: String, targetCalendarId: String? = null): IcsCodec.ImportResult {
-        val calId = targetCalendarId ?: ensureDefaultCalendar().id
+        val fallbackCalId = targetCalendarId ?: ensureDefaultCalendar().id
         val result = withContext(Dispatchers.Default) {
-            IcsCodec.importFromIcs(icsContent, calId, ZoneId.systemDefault())
+            IcsCodec.importFromIcs(icsContent, fallbackCalId, ZoneId.systemDefault())
         }
         // File imports never overwrite an edit or resurrect a deletion, even across calendars.
         val imported = inTransaction {
             val existing = getEventsByIds(result.events.map { it.id }).mapTo(mutableSetOf()) { it.id }
             val fresh = result.events.filter { existing.add(it.id) }
-            upsertEventsBatchInTx(fresh)
+            val finalEvents = if (fresh.isNotEmpty() && targetCalendarId == null && result.calendars.isNotEmpty()) {
+                val allLocalCals = dao.getAllCalendarsIncludingDeleted().map { it.toDomain() }
+                val knownLocalIds = allLocalCals.mapTo(mutableSetOf()) { it.id }
+                val activeById = allLocalCals.filter { !it.deleted }.associateBy { it.id }.toMutableMap()
+                val activeByName = allLocalCals
+                    .filter { !it.deleted }
+                    .associateBy { it.name.trim().lowercase(Locale.ROOT) }
+                    .toMutableMap()
+                val defaultCal = loadOrCreateDefaultCalendar()
+                val referencedIds = fresh.mapTo(mutableSetOf()) { it.calendarId }
+                val resolvedByImportedId = mutableMapOf<String, String>()
+                val calendarsToCreate = mutableListOf<CalendarAccount>()
+
+                for (meta in result.calendars) {
+                    if (meta.id !in referencedIds) continue
+                    val normalizedName = meta.name.trim().lowercase(Locale.ROOT)
+                    val resolvedId = when {
+                        meta.isDefault || meta.id == DEFAULT_CALENDAR_ID || meta.id == LEGACY_DEFAULT_CALENDAR_ID ->
+                            defaultCal.id
+                        meta.id in activeById ->
+                            meta.id
+                        normalizedName in activeByName ->
+                            activeByName.getValue(normalizedName).id
+                        else -> {
+                            val newId = if (meta.id.startsWith("ics-cal:") || meta.id in knownLocalIds) {
+                                UUID.randomUUID().toString()
+                            } else {
+                                meta.id
+                            }
+                            val created = CalendarAccount(
+                                id = newId,
+                                name = meta.name.trim(),
+                                colorArgb = meta.colorArgb ?: DEFAULT_CALENDAR_COLOR,
+                                visible = true,
+                                isDefault = false,
+                            )
+                            calendarsToCreate += created
+                            knownLocalIds += newId
+                            activeById[newId] = created
+                            activeByName[normalizedName] = created
+                            newId
+                        }
+                    }
+                    resolvedByImportedId[meta.id] = resolvedId
+                }
+
+                upsertCalendarsBatchInTx(calendarsToCreate)
+                fresh.map { event ->
+                    val targetId = resolvedByImportedId[event.calendarId] ?: fallbackCalId
+                    if (targetId == event.calendarId) event else event.copy(calendarId = targetId)
+                }
+            } else if (targetCalendarId != null) {
+                fresh.map { event ->
+                    if (event.calendarId == targetCalendarId) event else event.copy(calendarId = targetCalendarId)
+                }
+            } else {
+                fresh
+            }
+            upsertEventsBatchInTx(finalEvents)
             result.copy(
-                events = fresh,
-                warnings = result.warnings + List(result.events.size - fresh.size) { "Skipped existing event UID" },
+                events = finalEvents,
+                warnings = result.warnings + List(result.events.size - finalEvents.size) { "Skipped existing event UID" },
             )
         }
         if (imported.events.isNotEmpty()) rescheduleAllReminders()

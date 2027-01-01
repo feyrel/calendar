@@ -451,4 +451,63 @@ class RecurrenceAndIcsTest {
         val day = LocalDate.of(2027, 1, 4)
         assertEquals(day, RecurrenceEngine.expandEvents(result.events, day, day.plusDays(2), zone).single().startDate)
     }
+
+    @Test
+    fun `ics export and import round trip preserves calendar metadata per event`() {
+        val utc = ZoneId.of("UTC")
+        val general = CalendarAccount(
+            id = "cal-default-general",
+            name = "General",
+            colorArgb = 0xFF9CA3AF,
+            isDefault = true,
+        )
+        val work = CalendarAccount(
+            id = "cal-work",
+            name = "Work, Ops; Q4",
+            colorArgb = 0xFF3B82F6,
+            isDefault = false,
+        )
+        val generalEvt = CalendarEvent(
+            id = "evt-gen",
+            calendarId = general.id,
+            title = "Dentist",
+            allDay = true,
+            startEpochMillis = 0L,
+            endEpochMillis = 1L,
+            startDateIso = "2027-01-04",
+            endDateIso = "2027-01-04",
+        )
+        val workEvt = CalendarEvent(
+            id = "evt-work",
+            calendarId = work.id,
+            title = "Release Review",
+            allDay = true,
+            startEpochMillis = 0L,
+            endEpochMillis = 1L,
+            startDateIso = "2027-01-05",
+            endDateIso = "2027-01-05",
+        )
+
+        val ics = IcsCodec.exportToIcs(
+            events = listOf(generalEvt, workEvt),
+            calendarName = "Feyrel Calendar",
+            calendars = listOf(general, work),
+        )
+        assertTrue(ics.contains("X-FEYREL-CALENDAR-ID:cal-work"))
+        assertTrue(ics.contains("X-FEYREL-CALENDAR-COLOR:#FF3B82F6"))
+        assertTrue(ics.contains("X-FEYREL-CALENDAR-DEFAULT:TRUE"))
+
+        val imported = IcsCodec.importFromIcs(ics, targetCalendarId = "fallback", defaultZone = utc)
+        assertEquals(2, imported.events.size)
+        assertEquals(2, imported.calendars.size)
+        val byId = imported.events.associateBy { it.id }
+        assertEquals(general.id, byId.getValue("evt-gen").calendarId)
+        assertEquals(work.id, byId.getValue("evt-work").calendarId)
+
+        val workMeta = imported.calendars.single { it.id == work.id }
+        assertEquals("Work, Ops; Q4", workMeta.name)
+        assertEquals(0xFF3B82F6L, workMeta.colorArgb)
+        assertFalse(workMeta.isDefault)
+        assertTrue(imported.calendars.single { it.id == general.id }.isDefault)
+    }
 }

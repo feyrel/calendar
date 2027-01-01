@@ -3,7 +3,9 @@ package org.feyrel.calendar.sync
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import kotlinx.coroutines.CancellationException
@@ -25,7 +27,14 @@ import org.feyrel.calendar.data.CalendarRepository
 import org.feyrel.calendar.data.local.CalendarDatabase
 import org.feyrel.calendar.data.local.SyncStateRow
 import org.feyrel.calendar.data.prefs.AppSettingsStore
+import org.feyrel.calendar.data.prefs.SyncSchedule
+import org.feyrel.calendar.data.prefs.SyncScheduleMode
 import org.feyrel.calendar.wrapContextForLocale
+import java.time.Clock
+import java.time.Duration
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
 sealed interface SyncTarget {
@@ -66,6 +75,8 @@ class AppSyncManager(
     private val settingsStore: AppSettingsStore,
     private val secretStore: KeystoreSecretStore,
     private val database: CalendarDatabase? = null,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val zoneProvider: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private val mutex = Mutex()
     private val engine = EncryptedSyncEngine(namespace = Namespaces.CALENDAR)
@@ -188,7 +199,7 @@ class AppSyncManager(
                     }
                     persistSuccess(staging.copy(enabled = true), outcome, lCtx)
                     configured = true
-                    schedulePeriodicSync()
+                    scheduleBackgroundSync(settingsStore.settings.value.syncSchedule, fromWorker = false)
                     stagedConnection = null
                     pendingDropboxToken = null
                     Result.success(buildSummary(outcome, init.createdNewVault, lCtx))
@@ -351,7 +362,7 @@ class AppSyncManager(
                 return@withContext Result.failure(IllegalStateException(lCtx.getString(R.string.sync_err_not_configured)))
             }
             if (SyncProviderKind.fromName(stateRow.providerType) == null) {
-                WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_SYNC_WORK)
+                cancelBackgroundSync()
                 repository.saveSyncState(
                     SyncStateRow(id = 1, enabled = false, lastStatus = lCtx.getString(R.string.sync_state_disconnected)),
                 )
@@ -420,23 +431,118 @@ class AppSyncManager(
         val lCtx = lContext()
         stagedConnection = null
         pendingDropboxToken = null
-        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_SYNC_WORK)
+        cancelBackgroundSync()
         repository.saveSyncState(SyncStateRow(id = 1, enabled = false, lastStatus = lCtx.getString(R.string.sync_state_disconnected)))
         secretStore.clearAll()
     }
 
-    private fun schedulePeriodicSync() {
+    suspend fun rescheduleSyncIfEnabled() = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val stateRow = repository.getSyncState()
+            if (stateRow.enabled && SyncProviderKind.fromName(stateRow.providerType) != null) {
+                scheduleBackgroundSync(settingsStore.settings.value.syncSchedule, fromWorker = false)
+            } else {
+                cancelBackgroundSync()
+            }
+        }
+    }
+
+    suspend fun rescheduleDailySyncIfEnabled() = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val stateRow = repository.getSyncState()
+            val schedule = settingsStore.settings.value.syncSchedule
+            if (stateRow.enabled &&
+                SyncProviderKind.fromName(stateRow.providerType) != null &&
+                schedule.mode == SyncScheduleMode.DAILY
+            ) {
+                scheduleBackgroundSync(schedule, fromWorker = false)
+            }
+        }
+    }
+
+    suspend fun scheduleNextAfterWorkerSuccess() = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val stateRow = repository.getSyncState()
+            if (!stateRow.enabled || SyncProviderKind.fromName(stateRow.providerType) == null) {
+                cancelBackgroundSync()
+                return@withContext
+            }
+            val schedule = settingsStore.settings.value.syncSchedule
+            val needsChain = schedule.mode == SyncScheduleMode.DAILY ||
+                (schedule.mode == SyncScheduleMode.INTERVAL &&
+                    schedule.intervalMinutes < MIN_WORKMANAGER_PERIODIC_MINUTES)
+            if (needsChain) {
+                enqueueScheduledOneTimeSync(schedule, fromWorker = true)
+            }
+        }
+    }
+
+    private fun cancelBackgroundSync() {
+        val wm = WorkManager.getInstance(context)
+        wm.cancelUniqueWork(PERIODIC_SYNC_WORK)
+        wm.cancelUniqueWork(SCHEDULED_SYNC_WORK)
+    }
+
+    private fun scheduleBackgroundSync(schedule: SyncSchedule, fromWorker: Boolean) {
+        val wm = WorkManager.getInstance(context)
+        when (schedule.mode) {
+            SyncScheduleMode.MANUAL -> cancelBackgroundSync()
+            SyncScheduleMode.INTERVAL -> {
+                val minutes = schedule.intervalMinutes
+                    .coerceIn(SyncSchedule.MIN_INTERVAL_MINUTES, SyncSchedule.MAX_INTERVAL_MINUTES)
+                if (minutes >= MIN_WORKMANAGER_PERIODIC_MINUTES) {
+                    wm.cancelUniqueWork(SCHEDULED_SYNC_WORK)
+                    val constraints = Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                    val req = PeriodicWorkRequestBuilder<SyncWorker>(minutes.toLong(), TimeUnit.MINUTES)
+                        .setInitialDelay(minutes.toLong(), TimeUnit.MINUTES)
+                        .setConstraints(constraints)
+                        .build()
+                    wm.enqueueUniquePeriodicWork(
+                        PERIODIC_SYNC_WORK,
+                        ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+                        req,
+                    )
+                } else {
+                    wm.cancelUniqueWork(PERIODIC_SYNC_WORK)
+                    enqueueScheduledOneTimeSync(schedule.copy(intervalMinutes = minutes), fromWorker)
+                }
+            }
+            SyncScheduleMode.DAILY -> {
+                wm.cancelUniqueWork(PERIODIC_SYNC_WORK)
+                enqueueScheduledOneTimeSync(schedule, fromWorker)
+            }
+        }
+    }
+
+    private fun enqueueScheduledOneTimeSync(schedule: SyncSchedule, fromWorker: Boolean) {
+        val delayMillis = when (schedule.mode) {
+            SyncScheduleMode.INTERVAL -> {
+                val minutes = schedule.intervalMinutes
+                    .coerceIn(SyncSchedule.MIN_INTERVAL_MINUTES, SyncSchedule.MAX_INTERVAL_MINUTES)
+                TimeUnit.MINUTES.toMillis(minutes.toLong())
+            }
+            SyncScheduleMode.DAILY -> {
+                val now = ZonedDateTime.now(clock.withZone(zoneProvider()))
+                nextDailySyncDelayMillis(
+                    now = now,
+                    hour = schedule.dailyHour,
+                    minute = schedule.dailyMinute,
+                    minAdvance = if (fromWorker) DAILY_WORKER_MIN_ADVANCE else Duration.ZERO,
+                )
+            }
+            SyncScheduleMode.MANUAL -> return
+        }
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val req = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+        val req = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
             .setConstraints(constraints)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            PERIODIC_SYNC_WORK,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            req,
-        )
+        val policy = if (fromWorker) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
+        WorkManager.getInstance(context).enqueueUniqueWork(SCHEDULED_SYNC_WORK, policy, req)
     }
 
     private suspend fun persistSuccess(base: SyncStateRow, outcome: SyncOutcome, lCtx: Context) {
@@ -497,6 +603,24 @@ class AppSyncManager(
     }
 
     companion object {
-        private const val PERIODIC_SYNC_WORK = "feyrel_calendar_periodic_sync"
+        internal const val PERIODIC_SYNC_WORK = "feyrel_calendar_periodic_sync"
+        internal const val SCHEDULED_SYNC_WORK = "feyrel_calendar_scheduled_sync"
+        internal const val MIN_WORKMANAGER_PERIODIC_MINUTES = 15
+        private val DAILY_WORKER_MIN_ADVANCE: Duration = Duration.ofMinutes(15)
     }
+}
+
+internal fun nextDailySyncDelayMillis(
+    now: ZonedDateTime,
+    hour: Int,
+    minute: Int,
+    minAdvance: Duration = Duration.ZERO,
+): Long {
+    val targetTime = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+    val threshold = now.toInstant().plus(minAdvance)
+    var candidate = now.toLocalDate().atTime(targetTime).atZone(now.zone)
+    if (!candidate.toInstant().isAfter(threshold)) {
+        candidate = now.toLocalDate().plusDays(1).atTime(targetTime).atZone(now.zone)
+    }
+    return Duration.between(now.toInstant(), candidate.toInstant()).toMillis().coerceAtLeast(1_000L)
 }

@@ -702,6 +702,8 @@ fun CalendarAppRoot(
                     onResolveKeepLocal = { vm.resolveConflictKeepLocal(it) },
                     onResolveKeepRemote = { vm.resolveConflictKeepRemote(it) },
                     onResolveKeepBoth = { vm.resolveConflictKeepBoth(it) },
+                    syncSchedule = settings.syncSchedule,
+                    onSyncScheduleChange = { vm.setSyncSchedule(it) },
                     use24HourTime = settings.timeFormat.is24Hour,
                 )
             }

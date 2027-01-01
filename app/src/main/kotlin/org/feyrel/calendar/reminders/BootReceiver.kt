@@ -22,6 +22,9 @@ class BootReceiver : BroadcastReceiver() {
                     val app = context.applicationContext as? CalendarApplication
                     app?.reminderScheduler?.cancelLegacyWorkManagerReminders()
                     app?.repository?.rescheduleAllReminders(deliverMissedOngoing = deliverMissedOngoing)
+                    if (action != ACTION_EXACT_ALARM_STATE_CHANGED) {
+                        app?.syncManager?.rescheduleDailySyncIfEnabled()
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

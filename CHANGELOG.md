@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+### Added
+- Sync settings now let you configure when automatic sync runs: choose a repeating interval (presets from 15 minutes to 24 hours, or a custom interval from 1 to 1440 minutes), a daily sync time, or manual sync only.
+- `.ics` exports now include each event's calendar name and color metadata (using standard `X-` properties ignored by other calendar apps), so importing a Feyrel `.ics` file restores events into their matching calendars and creates missing calendars automatically.
+
 ## [0.2.1] - 2026-12-22
 
 ### Fixed
@@ -34,7 +40,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Customizable themes, color palettes, interface scaling, and launcher icon presets.
 - Offline-first local storage with end-to-end encrypted sync (Dropbox, Nextcloud, WebDAV), encrypted `.fcb` backups, and `.ics` import/export.
 
-[Unreleased]: https://github.com/feyrel/calendar/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/feyrel/calendar/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/feyrel/calendar/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/feyrel/calendar/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/feyrel/calendar/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/feyrel/calendar/releases/tag/v0.1.0

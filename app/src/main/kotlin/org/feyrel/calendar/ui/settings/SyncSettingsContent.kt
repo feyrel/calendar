@@ -8,6 +8,7 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -32,6 +34,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,12 +51,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,18 +69,27 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.feyrel.calendar.BuildConfig
 import org.feyrel.calendar.R
 import org.feyrel.calendar.data.local.SyncStateRow
+import org.feyrel.calendar.data.prefs.SyncSchedule
+import org.feyrel.calendar.data.prefs.SyncScheduleMode
 import org.feyrel.calendar.model.SyncConflict
 import org.feyrel.calendar.rememberActiveLocale
+import org.feyrel.calendar.sync.AppSyncManager
 import org.feyrel.calendar.sync.SyncProviderKind
 import org.feyrel.calendar.sync.SyncTarget
 import org.feyrel.calendar.ui.SyncSetupStep
 import org.feyrel.calendar.ui.SyncSetupUiState
 import org.feyrel.calendar.ui.formatSyncTimestamp
+import org.feyrel.calendar.ui.formatTime
 import org.feyrel.calendar.ui.icons.ExpandLess
 import org.feyrel.calendar.ui.icons.ExpandMore
 import org.feyrel.calendar.ui.icons.Icons
+import org.feyrel.calendar.ui.icons.Schedule
+import org.feyrel.calendar.ui.sheets.formatEventDuration
+import org.feyrel.calendar.ui.theme.AppAlertDialog
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -93,6 +110,8 @@ fun SyncSettingsContent(
     onResolveKeepLocal: (String) -> Unit,
     onResolveKeepRemote: (String) -> Unit,
     onResolveKeepBoth: (String) -> Unit,
+    syncSchedule: SyncSchedule = SyncSchedule.Default,
+    onSyncScheduleChange: (SyncSchedule) -> Unit = {},
     use24HourTime: Boolean = true,
 ) {
     val activeProvider = SyncProviderKind.fromName(syncState?.providerType)
@@ -286,11 +305,29 @@ fun SyncSettingsContent(
                 }
             }
 
+            SyncScheduleCard(
+                schedule = syncSchedule,
+                use24HourTime = use24HourTime,
+                locale = locale,
+                onScheduleChange = onSyncScheduleChange,
+            )
+
+            val schedulePrefix = when (syncSchedule.mode) {
+                SyncScheduleMode.MANUAL -> stringResource(R.string.sync_summary_schedule_manual)
+                SyncScheduleMode.INTERVAL -> stringResource(
+                    R.string.sync_summary_schedule_interval,
+                    formatEventDuration(context, syncSchedule.intervalMinutes),
+                )
+                SyncScheduleMode.DAILY -> stringResource(
+                    R.string.sync_summary_schedule_daily,
+                    formatTime(LocalTime.of(syncSchedule.dailyHour, syncSchedule.dailyMinute), use24HourTime, locale),
+                )
+            }
             val folderName = syncState?.remotePath?.ifBlank { "feyrel-calendar" } ?: "feyrel-calendar"
             val summary = when (provider) {
-                SyncProviderKind.DROPBOX -> stringResource(R.string.sync_summary_dropbox)
-                SyncProviderKind.NEXTCLOUD -> stringResource(R.string.sync_summary_nextcloud)
-                SyncProviderKind.WEBDAV -> stringResource(R.string.sync_summary_webdav, folderName)
+                SyncProviderKind.DROPBOX -> stringResource(R.string.sync_summary_dropbox, schedulePrefix)
+                SyncProviderKind.NEXTCLOUD -> stringResource(R.string.sync_summary_nextcloud, schedulePrefix)
+                SyncProviderKind.WEBDAV -> stringResource(R.string.sync_summary_webdav, schedulePrefix, folderName)
             }
             Text(
                 text = summary,
@@ -638,9 +675,333 @@ fun SyncSettingsContent(
                     errorText?.let { err ->
                         Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
+
+                    SyncScheduleCard(
+                        schedule = syncSchedule,
+                        use24HourTime = use24HourTime,
+                        locale = locale,
+                        onScheduleChange = onSyncScheduleChange,
+                    )
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SyncScheduleCard(
+    schedule: SyncSchedule,
+    use24HourTime: Boolean,
+    locale: Locale,
+    onScheduleChange: (SyncSchedule) -> Unit,
+) {
+    val context = LocalContext.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var customExpanded by rememberSaveable { mutableStateOf(false) }
+    var customInput by remember(schedule.intervalMinutes) { mutableStateOf(schedule.intervalMinutes.toString()) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    val dailyTime = LocalTime.of(schedule.dailyHour.coerceIn(0, 23), schedule.dailyMinute.coerceIn(0, 59))
+    val formattedDailyTime = formatTime(dailyTime, use24HourTime, locale)
+    val badgeText = when (schedule.mode) {
+        SyncScheduleMode.MANUAL -> stringResource(R.string.sync_schedule_badge_manual)
+        SyncScheduleMode.INTERVAL -> stringResource(
+            R.string.sync_schedule_badge_interval,
+            formatEventDuration(context, schedule.intervalMinutes),
+        )
+        SyncScheduleMode.DAILY -> stringResource(R.string.sync_schedule_badge_daily, formattedDailyTime)
+    }
+
+    SettingsSectionCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(R.string.sync_schedule_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier.padding(top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        SyncScheduleMode.INTERVAL to R.string.sync_schedule_mode_interval,
+                        SyncScheduleMode.DAILY to R.string.sync_schedule_mode_daily,
+                        SyncScheduleMode.MANUAL to R.string.sync_schedule_mode_manual,
+                    ).forEach { (mode, labelRes) ->
+                        FilterChip(
+                            selected = schedule.mode == mode,
+                            onClick = {
+                                if (mode != SyncScheduleMode.INTERVAL) customExpanded = false
+                                onScheduleChange(schedule.copy(mode = mode))
+                            },
+                            label = { Text(stringResource(labelRes)) },
+                        )
+                    }
+                }
+
+                when (schedule.mode) {
+                    SyncScheduleMode.INTERVAL -> {
+                        val isPreset = schedule.intervalMinutes in SyncSchedule.PresetIntervalMinutes
+                        val parsedCustom = customInput.trim().toIntOrNull()?.takeIf {
+                            it in SyncSchedule.MIN_INTERVAL_MINUTES..SyncSchedule.MAX_INTERVAL_MINUTES
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            SyncSchedule.PresetIntervalMinutes.forEach { mins ->
+                                FilterChip(
+                                    selected = schedule.intervalMinutes == mins && !customExpanded,
+                                    onClick = {
+                                        customExpanded = false
+                                        onScheduleChange(
+                                            schedule.copy(mode = SyncScheduleMode.INTERVAL, intervalMinutes = mins),
+                                        )
+                                    },
+                                    label = { Text(formatEventDuration(context, mins)) },
+                                )
+                            }
+                            val customCd = stringResource(R.string.sync_schedule_custom_cd)
+                            FilterChip(
+                                selected = !isPreset || customExpanded,
+                                onClick = {
+                                    customInput = schedule.intervalMinutes.toString()
+                                    customExpanded = !customExpanded
+                                },
+                                label = {
+                                    Text(
+                                        if (!isPreset) {
+                                            stringResource(
+                                                R.string.sync_schedule_custom_with_value,
+                                                formatEventDuration(context, schedule.intervalMinutes),
+                                            )
+                                        } else {
+                                            stringResource(R.string.sync_schedule_custom)
+                                        },
+                                    )
+                                },
+                                modifier = Modifier.semantics { contentDescription = customCd },
+                            )
+                        }
+
+                        if (customExpanded) {
+                            val minutesInputCd = stringResource(R.string.sync_schedule_minutes_cd)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                OutlinedTextField(
+                                    value = customInput,
+                                    onValueChange = { customInput = it },
+                                    label = { Text(stringResource(R.string.duration_minutes_label)) },
+                                    singleLine = true,
+                                    isError = customInput.isNotBlank() && parsedCustom == null,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .semantics { contentDescription = minutesInputCd },
+                                )
+                                Button(
+                                    enabled = parsedCustom != null,
+                                    onClick = {
+                                        parsedCustom?.let { mins ->
+                                            onScheduleChange(
+                                                schedule.copy(mode = SyncScheduleMode.INTERVAL, intervalMinutes = mins),
+                                            )
+                                            customExpanded = false
+                                        }
+                                    },
+                                    modifier = Modifier.height(48.dp),
+                                ) {
+                                    Text(stringResource(R.string.action_apply))
+                                }
+                            }
+                            if (customInput.isNotBlank() && parsedCustom == null) {
+                                Text(
+                                    text = stringResource(R.string.duration_minutes_error),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+
+                        if (schedule.intervalMinutes < AppSyncManager.MIN_WORKMANAGER_PERIODIC_MINUTES) {
+                            Text(
+                                text = stringResource(R.string.sync_schedule_short_interval_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    SyncScheduleMode.DAILY -> {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(role = Role.Button) { showTimePicker = true },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.sync_schedule_daily_time_label),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = formattedDailyTime,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.sync_step2_change),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.sync_schedule_daily_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    SyncScheduleMode.MANUAL -> {
+                        Text(
+                            text = stringResource(R.string.sync_schedule_manual_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = dailyTime.hour,
+            initialMinute = dailyTime.minute,
+            is24Hour = use24HourTime,
+        )
+        var useKeyboardInput by remember { mutableStateOf(false) }
+        AppAlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.sync_schedule_daily_pick_time_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    TextButton(onClick = { useKeyboardInput = !useKeyboardInput }) {
+                        Text(
+                            text = if (useKeyboardInput) {
+                                stringResource(R.string.editor_time_picker_dial)
+                            } else {
+                                stringResource(R.string.editor_time_picker_keyboard)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            },
+            text = {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (useKeyboardInput) {
+                        TimeInput(state = timeState)
+                    } else {
+                        TimePicker(state = timeState)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onScheduleChange(
+                            schedule.copy(
+                                mode = SyncScheduleMode.DAILY,
+                                dailyHour = timeState.hour,
+                                dailyMinute = timeState.minute,
+                            ),
+                        )
+                        showTimePicker = false
+                    },
+                ) {
+                    Text(stringResource(R.string.editor_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 }
 

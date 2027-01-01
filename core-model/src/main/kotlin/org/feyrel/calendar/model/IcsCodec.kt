@@ -31,6 +31,7 @@ object IcsCodec {
         events: List<CalendarEvent>,
         calendarName: String = "Feyrel Calendar",
         nowEpochMillis: Long = System.currentTimeMillis(),
+        calendars: List<CalendarAccount> = emptyList(),
     ): String {
         val sb = StringBuilder()
         appendFoldedLine(sb, "BEGIN:VCALENDAR")
@@ -40,6 +41,7 @@ object IcsCodec {
         appendFoldedLine(sb, "X-WR-CALNAME:${escapeText(calendarName)}")
 
         val dtStamp = Instant.ofEpochMilli(nowEpochMillis).atZone(ZoneOffset.UTC).format(UTC_DT_FMT)
+        val calendarsById = calendars.filter { !it.deleted }.associateBy { it.id }
 
         for (event in events) {
             if (event.deleted) continue
@@ -50,6 +52,17 @@ object IcsCodec {
             appendFoldedLine(sb, "UID:${escapeText(event.id)}")
             appendFoldedLine(sb, "DTSTAMP:$dtStamp")
             appendFoldedLine(sb, "SUMMARY:${escapeText(event.title)}")
+            calendarsById[event.calendarId]?.let { cal ->
+                appendFoldedLine(sb, "X-FEYREL-CALENDAR-ID:${escapeText(cal.id)}")
+                appendFoldedLine(sb, "X-FEYREL-CALENDAR-NAME:${escapeText(cal.name)}")
+                appendFoldedLine(
+                    sb,
+                    "X-FEYREL-CALENDAR-COLOR:${String.format(Locale.ROOT, "#%08X", cal.colorArgb and 0xFFFFFFFFL)}",
+                )
+                if (cal.isDefault) {
+                    appendFoldedLine(sb, "X-FEYREL-CALENDAR-DEFAULT:TRUE")
+                }
+            }
             if (event.description.isNotBlank()) {
                 appendFoldedLine(sb, "DESCRIPTION:${escapeText(event.description)}")
             }
@@ -162,9 +175,17 @@ object IcsCodec {
         }
     }
 
+    data class ImportedCalendarMeta(
+        val id: String,
+        val name: String,
+        val colorArgb: Long? = null,
+        val isDefault: Boolean = false,
+    )
+
     data class ImportResult(
         val events: List<CalendarEvent>,
         val warnings: List<String>,
+        val calendars: List<ImportedCalendarMeta> = emptyList(),
     )
 
     private data class RawExDate(val value: String, val tzid: String?, val isDateOnly: Boolean)
@@ -232,6 +253,11 @@ object IcsCodec {
         var rruleRaw: String? = null
         val rawExDates = mutableListOf<RawExDate>()
         val reminders = mutableListOf<ReminderSpec>()
+        var calIdRaw: String? = null
+        var calNameRaw: String? = null
+        var calColorArgb: Long? = null
+        var calIsDefault = false
+        val importedCalendars = linkedMapOf<String, ImportedCalendarMeta>()
 
         fun resetEvent() {
             cancelled = false
@@ -250,6 +276,10 @@ object IcsCodec {
             rruleRaw = null
             rawExDates.clear()
             reminders.clear()
+            calIdRaw = null
+            calNameRaw = null
+            calColorArgb = null
+            calIsDefault = false
         }
 
         for ((lineIdx, line) in unfolded.withIndex()) {
@@ -287,6 +317,36 @@ object IcsCodec {
                             inAlarm = false
                             continue
                         }
+                        val resolvedCalId = when {
+                            calIdRaw != null && calNameRaw != null -> {
+                                val id = calIdRaw!!
+                                importedCalendars.putIfAbsent(
+                                    id,
+                                    ImportedCalendarMeta(
+                                        id = id,
+                                        name = calNameRaw!!,
+                                        colorArgb = calColorArgb,
+                                        isDefault = calIsDefault,
+                                    ),
+                                )
+                                id
+                            }
+                            calNameRaw != null -> {
+                                val name = calNameRaw!!
+                                val syntheticId = "ics-cal:${name.lowercase(Locale.ROOT)}"
+                                importedCalendars.putIfAbsent(
+                                    syntheticId,
+                                    ImportedCalendarMeta(
+                                        id = syntheticId,
+                                        name = name,
+                                        colorArgb = calColorArgb,
+                                        isDefault = calIsDefault,
+                                    ),
+                                )
+                                syntheticId
+                            }
+                            else -> targetCalendarId
+                        }
                         val parsed = buildImportedEvent(
                             uid = uid,
                             summary = summary,
@@ -300,7 +360,7 @@ object IcsCodec {
                             rruleRaw = rruleRaw,
                             rawExDates = rawExDates.toList(),
                             reminders = reminders.distinct(),
-                            targetCalendarId = targetCalendarId,
+                            targetCalendarId = resolvedCalId,
                             defaultZone = defaultZone,
                             nowEpochMillis = nowEpochMillis,
                         )
@@ -360,6 +420,10 @@ object IcsCodec {
                                     }
                                 }
                             }
+                            "X-FEYREL-CALENDAR-ID" -> calIdRaw = unescapeText(value).trim().ifEmpty { null }
+                            "X-FEYREL-CALENDAR-NAME" -> calNameRaw = unescapeText(value).trim().ifEmpty { null }
+                            "X-FEYREL-CALENDAR-COLOR" -> calColorArgb = parseColorArgb(value)
+                            "X-FEYREL-CALENDAR-DEFAULT" -> calIsDefault = value.trim().equals("TRUE", ignoreCase = true)
                         }
                     }
                 }
@@ -433,7 +497,19 @@ object IcsCodec {
             )
         }
 
-        return ImportResult(events = mastersByUid.values.toList() + standaloneEvents, warnings = warnings)
+        val finalEvents = mastersByUid.values.toList() + standaloneEvents
+        val referencedCalIds = finalEvents.mapTo(mutableSetOf()) { it.calendarId }
+        val referencedCalendars = importedCalendars.values.filter { it.id in referencedCalIds }
+        return ImportResult(events = finalEvents, warnings = warnings, calendars = referencedCalendars)
+    }
+
+    private fun parseColorArgb(raw: String): Long? {
+        val hex = raw.trim().removePrefix("#")
+        return when (hex.length) {
+            6 -> hex.toLongOrNull(16)?.let { 0xFF000000L or it }
+            8 -> hex.toLongOrNull(16)?.and(0xFFFFFFFFL)
+            else -> null
+        }
     }
 
     private data class ContentLine(val name: String, val params: Map<String, String>, val value: String)

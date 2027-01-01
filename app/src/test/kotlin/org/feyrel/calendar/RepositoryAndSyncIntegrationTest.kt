@@ -333,4 +333,131 @@ class RepositoryAndSyncIntegrationTest {
         assertTrue(allIcs.contains("SUMMARY:Sprint Planning"))
         assertFalse(allIcs.contains("SUMMARY:Cancelled Sync"))
     }
+
+    @Test
+    fun icsExportAllAndImportRestoresCalendarsAndAssignments() = runBlocking {
+        val general = repo.ensureDefaultCalendar()
+        val work = repo.saveCalendar(
+            org.feyrel.calendar.model.CalendarAccount(
+                id = "cal-work-export",
+                name = "Work",
+                colorArgb = 0xFF3B82F6,
+                visible = true,
+                isDefault = false,
+            )
+        )
+        val study = repo.saveCalendar(
+            org.feyrel.calendar.model.CalendarAccount(
+                id = "cal-study-export",
+                name = "Study",
+                colorArgb = 0xFF10B981,
+                visible = true,
+                isDefault = false,
+            )
+        )
+        repo.saveEvent(
+            CalendarEvent(
+                id = "evt-general",
+                calendarId = general.id,
+                title = "Groceries",
+                allDay = true,
+                startEpochMillis = 0L,
+                endEpochMillis = 1L,
+                startDateIso = "2027-01-05",
+                endDateIso = "2027-01-05",
+            )
+        )
+        repo.saveEvent(
+            CalendarEvent(
+                id = "evt-work",
+                calendarId = work.id,
+                title = "hello",
+                allDay = true,
+                startEpochMillis = 0L,
+                endEpochMillis = 1L,
+                startDateIso = "2027-01-06",
+                endDateIso = "2027-01-06",
+            )
+        )
+        repo.saveEvent(
+            CalendarEvent(
+                id = "evt-study",
+                calendarId = study.id,
+                title = "bye",
+                allDay = true,
+                startEpochMillis = 0L,
+                endEpochMillis = 1L,
+                startDateIso = "2027-01-07",
+                endDateIso = "2027-01-07",
+            )
+        )
+
+        val exportedIcs = repo.exportAllToIcs()
+
+        // Import into a brand-new database (simulating another device / Dual App)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val freshDb = Room.inMemoryDatabaseBuilder(context, CalendarDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val freshRepo = CalendarRepository(
+                freshDb.calendarDao(),
+                AppSettingsStore(context),
+                ReminderScheduler(context),
+                freshDb,
+            )
+            val freshDefault = freshRepo.ensureDefaultCalendar()
+
+            val imported = freshRepo.importFromIcs(exportedIcs)
+            assertEquals(3, imported.events.size)
+            assertTrue(imported.warnings.isEmpty())
+
+            val calendars = freshRepo.activeCalendars.first()
+            assertEquals(3, calendars.size)
+            val importedWork = calendars.single { it.name == "Work" }
+            val importedStudy = calendars.single { it.name == "Study" }
+            assertEquals(0xFF3B82F6L, importedWork.colorArgb)
+            assertEquals(0xFF10B981L, importedStudy.colorArgb)
+            assertFalse(importedWork.isDefault)
+            assertFalse(importedStudy.isDefault)
+
+            val eventsById = freshRepo.activeEvents.first().associateBy { it.id }
+            assertEquals(freshDefault.id, eventsById.getValue("evt-general").calendarId)
+            assertEquals(importedWork.id, eventsById.getValue("evt-work").calendarId)
+            assertEquals(importedStudy.id, eventsById.getValue("evt-study").calendarId)
+        } finally {
+            freshDb.close()
+        }
+    }
+
+    @Test
+    fun icsImportMatchesExistingCalendarByNameWithoutDuplicates() = runBlocking {
+        val existingWork = repo.saveCalendar(
+            org.feyrel.calendar.model.CalendarAccount(
+                id = "local-work-id",
+                name = "Work",
+                colorArgb = 0xFFEF4444,
+                visible = true,
+                isDefault = false,
+            )
+        )
+        val ics = listOf(
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "BEGIN:VEVENT",
+            "UID:evt-remote-work",
+            "DTSTART;VALUE=DATE:20270201",
+            "SUMMARY:Quarterly Sync",
+            "X-FEYREL-CALENDAR-ID:remote-work-id",
+            "X-FEYREL-CALENDAR-NAME:work",
+            "X-FEYREL-CALENDAR-COLOR:#FF3B82F6",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ).joinToString("\r\n")
+
+        val imported = repo.importFromIcs(ics)
+        assertEquals(1, imported.events.size)
+        assertEquals(existingWork.id, imported.events.single().calendarId)
+        assertEquals(1, repo.activeCalendars.first().count { it.name.equals("Work", ignoreCase = true) })
+    }
 }

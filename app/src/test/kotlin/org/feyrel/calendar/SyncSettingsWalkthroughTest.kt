@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.height
 import org.feyrel.calendar.data.local.SyncStateRow
 import org.feyrel.calendar.data.prefs.AppSettings
+import org.feyrel.calendar.data.prefs.SyncSchedule
+import org.feyrel.calendar.data.prefs.SyncScheduleMode
 import org.feyrel.calendar.data.prefs.ThemePreference
 import org.feyrel.calendar.sync.PreparedSyncConnection
 import org.feyrel.calendar.sync.SyncProviderKind
@@ -342,5 +344,85 @@ class SyncSettingsWalkthroughTest {
         composeRule.runOnIdle { showSnackbar = true }
         val heightDuring = composeRule.onNodeWithTag("settings_sheet_container").getUnclippedBoundsInRoot().height
         assertEquals(heightBefore.value, heightDuring.value, 0.5f)
+    }
+
+    @Test
+    fun syncScheduleCard_supportsIntervalCustomDailyAndManualModes() {
+        val connectedState = SyncStateRow(
+            enabled = true,
+            providerType = SyncProviderKind.DROPBOX.name,
+            remotePath = "",
+            lastSyncedAtUtc = 1_700_000_000_000L,
+        )
+        var schedule by mutableStateOf(SyncSchedule.Default)
+
+        composeRule.setContent {
+            FeyrelCalendarTheme(preference = ThemePreference.DARK) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    SyncSettingsContent(
+                        syncState = connectedState,
+                        conflicts = emptyList(),
+                        isSyncing = false,
+                        onStartDropboxSignIn = { null },
+                        onStartNextcloudSignIn = { _, _, _ -> },
+                        onCancelNextcloudSignIn = {},
+                        onConnectWebDav = {},
+                        onCompletePassphrase = {},
+                        onBackToStorageSelection = {},
+                        onSyncNow = {},
+                        onDisconnect = {},
+                        onResolveKeepLocal = {},
+                        onResolveKeepRemote = {},
+                        onResolveKeepBoth = {},
+                        syncSchedule = schedule,
+                        onSyncScheduleChange = { schedule = it },
+                        use24HourTime = true,
+                    )
+                }
+            }
+        }
+
+        // Collapsed by default with current schedule badge.
+        composeRule.onNodeWithText("Sync schedule").assertExists()
+        composeRule.onNodeWithText("Every 15m").assertExists()
+        composeRule.onNodeWithText("Sync schedule").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+
+        // Select 1h preset.
+        composeRule.onNodeWithText("1h").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle {
+            assertEquals(SyncScheduleMode.INTERVAL, schedule.mode)
+            assertEquals(60, schedule.intervalMinutes)
+        }
+        composeRule.onNodeWithText("Every 1h").assertExists()
+
+        // Enter custom 1 minute interval.
+        composeRule.onNodeWithText("Custom").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Minutes (1–1440)").performScrollTo().performTextReplacement("1")
+        composeRule.onNodeWithText("Apply").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle {
+            assertEquals(SyncScheduleMode.INTERVAL, schedule.mode)
+            assertEquals(1, schedule.intervalMinutes)
+        }
+        composeRule.onNodeWithText("Every 1m").assertExists()
+        composeRule.onNodeWithText(
+            "Intervals under 15m may be delayed by Android battery optimization while the screen is off.",
+        ).assertExists()
+
+        // Switch to Daily mode.
+        composeRule.onNodeWithText("Daily").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle {
+            assertEquals(SyncScheduleMode.DAILY, schedule.mode)
+        }
+        composeRule.onNodeWithText("Daily · 22:00").assertExists()
+        composeRule.onNodeWithText("Sync time").assertExists()
+
+        // Switch to Manual mode.
+        composeRule.onNodeWithText("Manual").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle {
+            assertEquals(SyncScheduleMode.MANUAL, schedule.mode)
+        }
+        composeRule.onNodeWithText(
+            "Manual sync only. Sign in with the same Dropbox account and passphrase on other devices.",
+        ).assertExists()
     }
 }

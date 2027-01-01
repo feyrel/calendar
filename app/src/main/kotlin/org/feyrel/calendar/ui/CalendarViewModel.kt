@@ -31,6 +31,7 @@ import org.feyrel.calendar.data.prefs.AppLanguage
 import org.feyrel.calendar.data.prefs.AppSettings
 import org.feyrel.calendar.data.prefs.AppSettingsStore
 import org.feyrel.calendar.data.prefs.PendingDropboxAuth
+import org.feyrel.calendar.data.prefs.SyncSchedule
 import org.feyrel.calendar.data.prefs.ThemePreference
 import org.feyrel.calendar.data.prefs.TimeFormatPreference
 import org.feyrel.calendar.data.prefs.TimelineMode
@@ -487,6 +488,13 @@ class CalendarViewModel(
     fun setHideNotificationDetailsOnLockScreen(hide: Boolean) = settingsStore.setHideNotificationDetailsOnLockScreen(hide)
     fun setTimelineMode(mode: TimelineMode) = settingsStore.setTimelineMode(mode)
     fun setShowPastEvents(show: Boolean) = settingsStore.setShowPastEvents(show)
+    fun setSyncSchedule(schedule: SyncSchedule) {
+        settingsStore.setSyncSchedule(schedule)
+        val mgr = syncManagerProvider() ?: return
+        viewModelScope.launch {
+            mgr.rescheduleSyncIfEnabled()
+        }
+    }
     fun shouldPromptNotificationPermission(): Boolean = !settingsStore.hasPromptedNotificationPermission()
     fun markNotificationPermissionPrompted() = settingsStore.markNotificationPermissionPrompted()
     fun shouldPromptReminderNotifications(): Boolean = !settingsStore.hasPromptedReminderNotifications()

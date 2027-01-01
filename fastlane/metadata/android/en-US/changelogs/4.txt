@@ -1,0 +1,2 @@
+- Configurable sync schedule in Sync settings: repeating interval (15m–24h presets or custom 1–1440m), daily sync time, or manual only
+- .ics exports now include calendar name and color metadata so importing restores events into matching calendars and creates missing calendars automatically
